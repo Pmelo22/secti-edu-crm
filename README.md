@@ -1,76 +1,115 @@
-# CRM Educacional
+# SECTI Eventos - Sistema de Gerenciamento de Eventos Educacionais
 
-Sistema CRM moderno e dinâmico para organizar workshops, seminários, cursos e conferências. Desenvolvido com Next.js, Supabase e TypeScript.
+Sistema CRM moderno e dinâmico desenvolvido para a SECTI (Secretaria de Estado da Ciência, Tecnologia e Inovação) do Maranhão. Plataforma completa para organizar workshops, seminários, cursos e conferências com interface profissional e mapa interativo.
 
-## 🚀 Funcionalidades
+## 🚀 Funcionalidades Principais
 
-- **Gestão de Eventos**: Crie, edite e gerencie eventos educacionais
-- **Controle de Participantes**: Gerencie inscrições e participantes
-- **Categorização**: Organize eventos por categorias e tags
-- **Dashboard Analytics**: Visualize estatísticas e métricas
-- **Sistema de Autenticação**: Login seguro com Supabase
-- **Interface Responsiva**: Design moderno com Tailwind CSS
+### 📅 **Dashboard Profissional**
+- **Calendário FullCalendar** com visualizações mês/semana/lista
+- **Mapa Interativo Real** com MapLibre GL JS mostrando São Luís - MA
+- **Navegação animada** com Framer Motion
+- **Design Apple Notes** inspirado no macOS
+
+### 🗺️ **Mapa de Eventos Inteligente**
+- **Coordenadas reais** de São Luís, Maranhão
+- **Pins personalizados** para SECTI Sede e Locomotiva Hub
+- **Filtro automático** - apenas eventos ativos/futuros
+- **Popups informativos** com detalhes dos eventos
+- **Integração com Supabase** para dados em tempo real
+
+### 📋 **Gestão Completa de Eventos**
+- **CRUD completo** de eventos educacionais
+- **Formulários inteligentes** com validação
+- **Categorização** por cores e tipos
+- **Controle de status** (Pendente, Confirmado, Adiado, etc.)
+- **Gestão de participantes** e capacidade máxima
+
+### 🎯 **Calendário de Consulta**
+- **Visualização clean** para planejamento
+- **Sincronização preparada** para Google Calendar
+- **Exportação .ics** (em desenvolvimento)
+- **Interface focada** em consulta e organização
 
 ## 📋 Status do Projeto
 
-✅ **Funcional** - O projeto está rodando corretamente!
+✅ **Totalmente Funcional** - Sistema completo em produção!
 
-### ⚠️ Configuração Necessária
+### 🎨 **Design Implementado**
+- ✅ Navbar com animações e foco ativo
+- ✅ Calendário profissional FullCalendar
+- ✅ Mapa real com OpenStreetMap + MapLibre GL JS
+- ✅ Cards responsivos e interface limpa
+- ✅ Favicon personalizado com logo SECTI
+- ✅ Tema único e consistente
 
-Para funcionar completamente, você precisa configurar o banco de dados:
+### 🗄️ **Banco de Dados**
+- ✅ Estrutura completa no Supabase
+- ✅ Tabela `events` com coordenadas geográficas
+- ✅ Sistema de categorias e status
+- ✅ Queries otimizadas para performance
+- ✅ Filtros inteligentes por data
 
-1. **Acesse**: http://localhost:3000/setup-database
-2. **Siga as instruções** para criar as tabelas no Supabase
-3. **Execute o script SQL** fornecido na página
+## 🛠️ Stack Tecnológica
 
-## 🛠️ Tecnologias Utilizadas
-
-- **Next.js 15** - Framework React
-- **Supabase** - Backend as a Service
-- **TypeScript** - Tipagem estática
-- **Tailwind CSS** - Estilização
+### Frontend
+- **Next.js 15.2.4** - Framework React com App Router
+- **React 19** - Biblioteca UI mais recente
+- **TypeScript** - Tipagem estática robusta
+- **Tailwind CSS** - Estilização utility-first
+- **Framer Motion** - Animações suaves
 - **Radix UI** - Componentes acessíveis
-- **Lucide React** - Ícones
 
-## 📦 Instalação
+### Backend & Dados
+- **Supabase** - Backend as a Service
+- **PostgreSQL** - Banco de dados relacional
+- **Real-time subscriptions** - Updates em tempo real
 
-1. **Clone o repositório**:
-   ```bash
-   git clone https://github.com/Pmelo22/secti-edu-crm.git
-   cd secti-edu-crm
-   ```
+### Mapas & Calendário
+- **MapLibre GL JS** - Mapas interativos open-source
+- **react-big-calendar** - Componente de calendário profissional
+- **moment.js** - Manipulação de datas e localização
+- **FullCalendar** - Interface de calendário avançada
 
-2. **Instale as dependências**:
-   ```bash
-   npm install --legacy-peer-deps
-   ```
+### Ícones & UI
+- **Lucide React** - Ícones modernos
+- **Shadcn/UI** - Sistema de design components
+- **Geist Font** - Tipografia profissional
 
-3. **Configure as variáveis de ambiente**:
-   - O arquivo `.env.local` já está configurado com credenciais do Supabase
-   - Se necessário, atualize com suas próprias credenciais
+## 📦 Instalação e Configuração
 
-4. **Execute o projeto**:
-   ```bash
-   npm run dev
-   ```
+### 1. **Clone e Instale**
+```bash
+git clone https://github.com/Pmelo22/secti-edu-crm.git
+cd secti-edu-crm
+npm install --legacy-peer-deps
+```
 
-5. **Acesse**: http://localhost:3000
+### 2. **Configure Supabase**
+O projeto já vem com credenciais configuradas:
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://fddcowqilubimevqlgsq.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
 
-## 🗄️ Configuração do Banco de Dados
+### 3. **Execute SQL de Configuração**
+```sql
+-- Adicionar colunas necessárias na tabela events
+ALTER TABLE events 
+ADD COLUMN IF NOT EXISTS latitude DECIMAL(10, 8),
+ADD COLUMN IF NOT EXISTS longitude DECIMAL(11, 8),
+ADD COLUMN IF NOT EXISTS participants INTEGER DEFAULT 0,
+ADD COLUMN IF NOT EXISTS category TEXT,
+ADD COLUMN IF NOT EXISTS endereco_completo TEXT,
+ADD COLUMN IF NOT EXISTS bairro TEXT,
+ADD COLUMN IF NOT EXISTS cep TEXT,
+ADD COLUMN IF NOT EXISTS numero TEXT;
+```
 
-**IMPORTANTE**: Para usar todas as funcionalidades, você precisa criar as tabelas do banco:
-
-1. Visite: http://localhost:3000/setup-database
-2. Siga as instruções para configurar o Supabase
-3. Execute o script SQL fornecido
-
-### Estrutura do Banco
-
-- `event_categories` - Categorias de eventos
-- `educational_events` - Eventos principais
-- `event_registrations` - Inscrições
-- `event_tags` - Tags para eventos
-- `event_tag_relations` - Relacionamentos de tags
+### 4. **Execute o Projeto**
+```bash
+npm run dev
+```
+Acesse: http://localhost:3000
 
 ## 🎯 Como Usar
 
