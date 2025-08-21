@@ -1,0 +1,333 @@
+import { NextRequest, NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
+import { eventSchema } from "@/lib/validations/schemas"
+import { logEventUpdate, logEventDelete, getClientIP, getUserAgent } from "@/lib/audit/logger"
+import { z } from "zod"
+
+// GET /api/events/[id] - Buscar evento por ID
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const { id } = params
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "ID do evento é obrigatório" },
+        { status: 400 }
+      )
+    }
+
+    const supabase = await createClient()
+
+    const { data: event, error } = await supabase
+      .from("educational_events")
+      .select(`
+        *,
+        event_categories (
+          id,
+          name,
+          color
+        ),
+        event_equipe (
+          equipe_id,
+          papel,
+          created_at,
+          equipe (
+            id,
+            nome,
+            funcao,
+            email,
+            telefone,
+            avatar_url
+          )
+        )
+      `)
+      .eq("id", id)
+      .single()
+
+    if (error) {
+      if (error.code === 'PGRST116') {
+        return NextResponse.json(
+          { success: false, error: "Evento não encontrado" },
+          { status: 404 }
+        )
+      }
+      
+      console.error("Erro ao buscar evento:", error)
+      return NextResponse.json(
+        { success: false, error: "Erro ao buscar evento" },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: event
+    })
+
+  } catch (error) {
+    console.error("Erro na API de evento:", error)
+    return NextResponse.json(
+      { success: false, error: "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
+}
+
+// PUT /api/events/[id] - Atualizar evento
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const { id } = params
+    const body = await request.json()
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "ID do evento é obrigatório" },
+        { status: 400 }
+      )
+    }
+
+    // Validar dados de entrada
+    const validatedData = eventSchema.parse(body)
+
+    const supabase = await createClient()
+
+    // Buscar dados atuais para auditoria
+    const { data: currentEvent, error: fetchError } = await supabase
+      .from("educational_events")
+      .select("*")
+      .eq("id", id)
+      .single()
+
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        return NextResponse.json(
+          { success: false, error: "Evento não encontrado" },
+          { status: 404 }
+        )
+      }
+      
+      console.error("Erro ao buscar evento atual:", fetchError)
+      return NextResponse.json(
+        { success: false, error: "Erro ao buscar evento" },
+        { status: 500 }
+      )
+    }
+
+    // Verificar conflitos de horário/local (excluindo o próprio evento)
+    if (!validatedData.is_online && validatedData.local_texto) {
+      const { data: conflicts } = await supabase
+        .from("educational_events")
+        .select("id, title")
+        .eq("cidade", validatedData.cidade)
+        .eq("local_texto", validatedData.local_texto)
+        .or(`start_date.lte.${validatedData.end_date},end_date.gte.${validatedData.start_date}`)
+        .neq("status", "CANCELADO")
+        .neq("id", id) // Excluir o próprio evento
+
+      if (conflicts && conflicts.length > 0) {
+        return NextResponse.json(
+          { 
+            success: false, 
+            error: "Conflito de horário detectado",
+            details: `Já existe um evento no mesmo local e horário: ${conflicts[0].title}`
+          },
+          { status: 409 }
+        )
+      }
+    }
+
+    // Preparar dados atualizados
+    const updatedData = {
+      title: validatedData.title,
+      nome_popular: validatedData.nome_popular || null,
+      description: validatedData.description || null,
+      event_type: validatedData.event_type,
+      category_id: validatedData.category_id || null,
+      start_date: validatedData.start_date,
+      end_date: validatedData.end_date,
+      turno: validatedData.turno,
+      cidade: validatedData.cidade,
+      location: validatedData.location || null,
+      local_texto: validatedData.local_texto,
+      is_online: validatedData.is_online,
+      online_link: validatedData.online_link || null,
+      max_participants: validatedData.max_participants || null,
+      price: validatedData.price,
+      status: validatedData.status,
+      instructor_name: validatedData.instructor_name || null,
+      instructor_email: validatedData.instructor_email || null,
+      certificate_available: validatedData.certificate_available,
+      notas: validatedData.notas || null,
+      updated_at: new Date().toISOString()
+    }
+
+    // Atualizar evento
+    const { data: updatedEvent, error: updateError } = await supabase
+      .from("educational_events")
+      .update(updatedData)
+      .eq("id", id)
+      .select()
+      .single()
+
+    if (updateError) {
+      console.error("Erro ao atualizar evento:", updateError)
+      return NextResponse.json(
+        { success: false, error: "Erro ao atualizar evento" },
+        { status: 500 }
+      )
+    }
+
+    // Atualizar associações da equipe
+    if (validatedData.equipe_ids !== undefined) {
+      // Remover associações existentes
+      await supabase
+        .from("event_equipe")
+        .delete()
+        .eq("event_id", id)
+
+      // Adicionar novas associações
+      if (validatedData.equipe_ids.length > 0) {
+        const equipeAssociations = validatedData.equipe_ids.map(equipeId => ({
+          event_id: id,
+          equipe_id: equipeId,
+          papel: validatedData.papeis[equipeId] || null
+        }))
+
+        const { error: equipeError } = await supabase
+          .from("event_equipe")
+          .insert(equipeAssociations)
+
+        if (equipeError) {
+          console.error("Erro ao associar equipe:", equipeError)
+          // Não é um erro crítico
+        }
+      }
+    }
+
+    // Log de auditoria
+    await logEventUpdate(
+      id,
+      currentEvent,
+      updatedData,
+      'system', // TODO: pegar usuário real quando implementar auth
+      getUserAgent(request),
+      getClientIP(request)
+    )
+
+    return NextResponse.json({
+      success: true,
+      data: updatedEvent,
+      message: "Evento atualizado com sucesso"
+    })
+
+  } catch (error) {
+    console.error("Erro na atualização de evento:", error)
+    
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { success: false, error: "Dados inválidos", details: error.errors },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json(
+      { success: false, error: "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
+}
+
+// DELETE /api/events/[id] - Excluir evento
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const { id } = params
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, error: "ID do evento é obrigatório" },
+        { status: 400 }
+      )
+    }
+
+    const supabase = await createClient()
+
+    // Buscar dados do evento antes de excluir (para auditoria)
+    const { data: eventToDelete, error: fetchError } = await supabase
+      .from("educational_events")
+      .select("*")
+      .eq("id", id)
+      .single()
+
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        return NextResponse.json(
+          { success: false, error: "Evento não encontrado" },
+          { status: 404 }
+        )
+      }
+      
+      console.error("Erro ao buscar evento:", fetchError)
+      return NextResponse.json(
+        { success: false, error: "Erro ao buscar evento" },
+        { status: 500 }
+      )
+    }
+
+    // Verificar se o evento pode ser excluído
+    // (por exemplo, se há participantes confirmados)
+    if (eventToDelete.current_participants > 0) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: "Não é possível excluir evento com participantes confirmados",
+          details: `Este evento possui ${eventToDelete.current_participants} participantes confirmados`
+        },
+        { status: 409 }
+      )
+    }
+
+    // Excluir evento (as associações serão removidas automaticamente por CASCADE)
+    const { error: deleteError } = await supabase
+      .from("educational_events")
+      .delete()
+      .eq("id", id)
+
+    if (deleteError) {
+      console.error("Erro ao excluir evento:", deleteError)
+      return NextResponse.json(
+        { success: false, error: "Erro ao excluir evento" },
+        { status: 500 }
+      )
+    }
+
+    // Log de auditoria
+    await logEventDelete(
+      id,
+      eventToDelete,
+      'system', // TODO: pegar usuário real quando implementar auth
+      getUserAgent(request),
+      getClientIP(request)
+    )
+
+    return NextResponse.json({
+      success: true,
+      message: "Evento excluído com sucesso"
+    })
+
+  } catch (error) {
+    console.error("Erro na exclusão de evento:", error)
+    return NextResponse.json(
+      { success: false, error: "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
+}
