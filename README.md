@@ -226,7 +226,7 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE) para ma
 
 ## 👨‍💻 Desenvolvedor
 
-**Paulo Melo** - [@Pmelo22](https://github.com/Pmelo22)
+**Patrick Albuquerque** - [@Pmelo22](https://github.com/Pmelo22)
 
 ## 🙏 Agradecimentos
 
