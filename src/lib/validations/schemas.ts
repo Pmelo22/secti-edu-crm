@@ -104,10 +104,28 @@ export const eventSchema = z.object({
   title: z.string().min(1, "Título é obrigatório").max(200, "Título muito longo"),
   nome_popular: z.string().max(100, "Nome popular muito longo").optional(),
   description: z.string().max(2000, "Descrição muito longa").optional(),
-  event_type: z.enum(['workshop', 'seminar', 'course', 'conference', 'webinar', 'training']),
+  event_type: z.string().transform((val) => val.toUpperCase()).refine((val) => ['CAPACITACAO', 'WORKSHOP', 'PALESTRA', 'CURSO', 'SEMINARIO', 'WEBINAR', 'TREINAMENTO'].includes(val), {
+    message: "Tipo de evento inválido"
+  }).default('CAPACITACAO'),
   category_id: z.string().uuid().optional().nullable(),
-  start_date: z.string().datetime(),
-  end_date: z.string().datetime(),
+  start_date: z.string().refine((val) => {
+    // Aceita formato ISO datetime ou formato de input datetime
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d{3})?Z?$/.test(val) || 
+           /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(val)
+  }, "Formato de data inválido").transform((val) => {
+    // Se não tem segundos, adiciona
+    if (val.length === 16) return val + ':00'
+    return val
+  }),
+  end_date: z.string().refine((val) => {
+    // Aceita formato ISO datetime ou formato de input datetime
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d{3})?Z?$/.test(val) || 
+           /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(val)
+  }, "Formato de data inválido").transform((val) => {
+    // Se não tem segundos, adiciona
+    if (val.length === 16) return val + ':00'
+    return val
+  }),
   turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
   cidade: z.string().min(1, "Cidade é obrigatória").max(100, "Nome da cidade muito longo").optional(),
   location: z.string().max(200, "Localização muito longa").optional().nullable(),

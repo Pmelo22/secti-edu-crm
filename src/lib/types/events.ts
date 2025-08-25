@@ -12,8 +12,8 @@ export interface Event {
   end_date: string   // ISO string
   turno?: 'MANHA' | 'TARDE' | 'NOITE' | null
   cidade?: string | null
-  location: string | null    // Campo legado
-  local_texto?: string | null // Novo campo específico
+  local_texto: string | null // Campo principal para localização
+  location?: string | null   // Campo adicional para compatibilidade
   is_online: boolean
   online_link: string | null
   max_participants: number | null
@@ -27,11 +27,16 @@ export interface Event {
   created_at: string
   updated_at?: string
   
+  // Coordenadas geográficas (do banco de dados)
+  latitude?: number | null
+  longitude?: number | null
+  
   // Relacionamentos
-  event_categories?: {
+  category?: {
     id: string
-    name: string
-    color: string
+    nome: string
+    cor: string
+    icone?: string
   } | null
   
   // Equipe responsável

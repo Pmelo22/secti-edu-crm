@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import './globals.css'
@@ -13,6 +13,16 @@ export const metadata: Metadata = {
     shortcut: '/logo.png',
     apple: '/logo.png',
   },
+  // Otimizações SEO e performance
+  keywords: ['SECTI', 'eventos', 'educação', 'São Luís', 'Maranhão'],
+  authors: [{ name: 'SECTI' }],
+  themeColor: '#3b82f6',
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
 }
 
 export default function RootLayout({
@@ -21,17 +31,24 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html 
+      lang="pt-BR" 
+      suppressHydrationWarning
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+    >
       <head>
-        <style>{`
-html {
-  font-family: ${GeistSans.style.fontFamily};
-  --font-sans: ${GeistSans.variable};
-  --font-mono: ${GeistMono.variable};
-}
-        `}</style>
+        {/* Preload das fontes críticas */}
+        <link 
+          rel="preload" 
+          href="/logo.png" 
+          as="image"
+          type="image/png"
+        />
+        {/* DNS prefetch para recursos externos */}
+        <link rel="dns-prefetch" href="//unpkg.com" />
+        <link rel="preconnect" href="//unpkg.com" crossOrigin="anonymous" />
       </head>
-      <body>
+      <body className={`${GeistSans.className} antialiased`}>
         <div className="min-h-screen flex flex-col">
           {/* Navegação principal */}
           <MainNavigation />

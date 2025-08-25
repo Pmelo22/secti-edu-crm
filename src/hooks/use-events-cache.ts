@@ -1,73 +1,134 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { getEventsWithLocations, type Event } from '@/lib/client-queries'
 
-export function useEventsCache() {
-  const [events, setEvents] = useState<Event[]>([])
-  const [loading, setLoading] = useState(true)
-  const hasLoaded = useRef(false)
+// Cache global para compartilhar dados entre componentes
+const globalCache = {
+  events: [] as Event[],
+  lastFetch: 0,
+  loading: false,
+}
 
-  const filterFutureEvents = (eventsList: Event[]): Event[] => {
+const CACHE_DURATION = 5 * 60 * 1000 // 5 minutos
+const CLEANUP_INTERVAL = 10 * 60 * 1000 // 10 minutos
+
+export function useEventsCache() {
+  const [events, setEvents] = useState<Event[]>(globalCache.events)
+  const [loading, setLoading] = useState(false)
+  const mountedRef = useRef(true)
+
+  const filterFutureEvents = useCallback((eventsList: Event[]): Event[] => {
     const now = new Date()
     return eventsList.filter(event => {
       const eventEndDate = new Date(event.end_date)
       return eventEndDate > now // Evento que ainda não terminou
     })
-  }
+  }, [])
 
-  const loadEvents = async () => {
-    if (hasLoaded.current) return
+  const loadEvents = useCallback(async (force = false) => {
+    // Verifica se o cache ainda é válido
+    const now = Date.now()
+    const isCacheValid = (now - globalCache.lastFetch) < CACHE_DURATION
     
-    try {
+    if (!force && isCacheValid && globalCache.events.length > 0) {
+      setEvents(globalCache.events)
+      return
+    }
+
+    if (globalCache.loading) {
+      // Se já está carregando, aguarda o resultado
+      const checkLoading = () => {
+        if (!globalCache.loading && mountedRef.current) {
+          setEvents(globalCache.events)
+          setLoading(false)
+        } else if (globalCache.loading) {
+          setTimeout(checkLoading, 100)
+        }
+      }
       setLoading(true)
-      hasLoaded.current = true
+      checkLoading()
+      return
+    }
+
+    try {
+      globalCache.loading = true
+      setLoading(true)
       
-      // Carrega os eventos (que já vem filtrados para eventos que ainda não terminaram pela query)
       const eventsWithLocations = await getEventsWithLocations()
-      
-      // Aplica filtro adicional no cliente como garantia (eventos que ainda não terminaram)
       const activeEvents = filterFutureEvents(eventsWithLocations)
-      setEvents(activeEvents)
+      
+      if (mountedRef.current) {
+        globalCache.events = activeEvents
+        globalCache.lastFetch = now
+        setEvents(activeEvents)
+      }
     } catch (error) {
       console.error("Error loading events with locations:", error)
-      setEvents([])
-      hasLoaded.current = false // Permite tentar novamente em caso de erro
+      if (mountedRef.current) {
+        setEvents([])
+      }
     } finally {
-      setLoading(false)
+      globalCache.loading = false
+      if (mountedRef.current) {
+        setLoading(false)
+      }
     }
-  }
+  }, [filterFutureEvents])
 
-  // Função para recarregar eventos e filtrar novamente
-  const refreshEvents = async () => {
-    hasLoaded.current = false
-    await loadEvents()
-  }
+  const refreshEvents = useCallback(async () => {
+    await loadEvents(true)
+  }, [loadEvents])
+
+  // Cleanup de eventos expirados
+  const cleanupExpiredEvents = useCallback(() => {
+    const filteredEvents = filterFutureEvents(globalCache.events)
+    
+    if (filteredEvents.length !== globalCache.events.length) {
+      globalCache.events = filteredEvents
+      if (mountedRef.current) {
+        setEvents(filteredEvents)
+      }
+      console.log(`🧹 Removidos ${globalCache.events.length - filteredEvents.length} eventos expirados do cache`)
+    }
+  }, [filterFutureEvents])
 
   useEffect(() => {
+    mountedRef.current = true
+    
+    // Carrega eventos na montagem
     loadEvents()
     
-    // Configura um intervalo para verificar e remover eventos passados a cada 10 minutos
+    // Configura limpeza automática
+    const cleanupInterval = setInterval(cleanupExpiredEvents, CLEANUP_INTERVAL)
+
+    return () => {
+      mountedRef.current = false
+      clearInterval(cleanupInterval)
+    }
+  }, [loadEvents, cleanupExpiredEvents])
+
+  // Força atualização quando globalCache muda (para outros componentes)
+  useEffect(() => {
     const interval = setInterval(() => {
-      setEvents(currentEvents => {
-        const filteredEvents = filterFutureEvents(currentEvents)
-        
-        // Se algum evento foi removido, log para debug
-        if (filteredEvents.length !== currentEvents.length) {
-          console.log(`Removidos ${currentEvents.length - filteredEvents.length} eventos expirados do cache`)
-        }
-        
-        return filteredEvents
-      })
-    }, 10 * 60 * 1000) // 10 minutos
+      if (mountedRef.current && globalCache.events !== events) {
+        setEvents([...globalCache.events])
+      }
+    }, 1000)
 
     return () => clearInterval(interval)
-  }, [])
+  }, [events])
 
   return {
     events,
-    loading,
+    loading: loading || globalCache.loading,
     loadEvents,
-    refreshEvents
+    refreshEvents,
+    isCacheValid: () => {
+      const now = Date.now()
+      return (now - globalCache.lastFetch) < CACHE_DURATION
+    },
+    cacheSize: globalCache.events.length,
+    lastUpdate: new Date(globalCache.lastFetch),
   }
 }

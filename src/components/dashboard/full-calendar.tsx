@@ -1,17 +1,23 @@
 "use client"
 
-import { useEffect, useState, useCallback } from 'react'
-import { Calendar, momentLocalizer, View } from 'react-big-calendar'
-import moment from 'moment'
-import 'moment/locale/pt-br'
-import { motion } from "framer-motion"
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import { Calendar, dateFnsLocalizer, View } from 'react-big-calendar'
+import { format, parse, startOfWeek, getDay } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
 import { Button } from "@/components/ui/button"
 import { MapPin, ChevronLeft, ChevronRight } from "lucide-react"
-import { getWeeklyEvents, getAllActiveEvents, type Event } from "@/lib/client-queries"
+import { getAllActiveEvents, type Event } from "@/lib/client-queries"
 
-// Configurar moment para português
-moment.locale('pt-br')
-const localizer = momentLocalizer(moment)
+// Configurar localizer com date-fns (mais leve que moment.js)
+const localizer = dateFnsLocalizer({
+  format,
+  parse,
+  startOfWeek,
+  getDay,
+  locales: {
+    'pt-BR': ptBR,
+  },
+})
 
 interface CalendarEvent {
   id: string
@@ -49,7 +55,7 @@ export function FullCalendarComponent() {
   const [currentView, setCurrentView] = useState<View>('week')
   const [currentDate, setCurrentDate] = useState(new Date())
 
-  const categoryColors: { [key: string]: string } = {
+  const categoryColors = useMemo(() => ({
     'blue': '#3B82F6',
     'green': '#10B981',
     'purple': '#8B5CF6',
@@ -58,51 +64,67 @@ export function FullCalendarComponent() {
     'yellow': '#EAB308',
     'pink': '#EC4899',
     'indigo': '#6366F1',
-  }
+  }), [])
+
+  // Memoizar transformação de eventos para evitar recalcular
+  const transformEvents = useCallback((eventsData: Event[]): CalendarEvent[] => {
+    return eventsData.map((event) => {
+      const color = categoryColors[event.category?.cor as keyof typeof categoryColors] || categoryColors.blue
+      
+      return {
+        id: event.id,
+        title: event.title,
+        start: new Date(event.start_date),
+        end: new Date(event.end_date),
+        resource: {
+          description: event.description,
+          location: event.local_texto,
+          participants: event.current_participants || 0,
+          category: event.category?.nome || 'Geral',
+          color: color
+        }
+      }
+    })
+  }, [categoryColors])
 
   useEffect(() => {
+    let isMounted = true
+
     async function loadEvents() {
       try {
-        // Usar getAllActiveEvents ao invés de getWeeklyEvents para mostrar todos os eventos
         const eventsData = await getAllActiveEvents()
         console.log(`📅 FullCalendar loading ${eventsData.length} events`)
         
-        const formattedEvents: CalendarEvent[] = eventsData.map((event: Event) => {
-          const color = categoryColors[event.event_categories?.color || 'blue'] || categoryColors.blue
-          
-          return {
-            id: event.id,
-            title: event.title,
-            start: new Date(event.start_date),
-            end: new Date(event.end_date),
-            resource: {
-              description: event.description,
-              location: event.location,
-              participants: event.current_participants || 0,
-              category: event.event_categories?.name || 'Geral',
-              color: color
-            }
-          }
-        })
-        
-        console.log(`📅 FullCalendar formatted ${formattedEvents.length} events for display`)
-        setEvents(formattedEvents)
+        if (isMounted) {
+          const formattedEvents = transformEvents(eventsData)
+          console.log(`📅 FullCalendar formatted ${formattedEvents.length} events for display`)
+          setEvents(formattedEvents)
+        }
       } catch (error) {
         console.error("Error loading calendar events:", error)
+        if (isMounted) {
+          setEvents([])
+        }
       } finally {
-        setLoading(false)
+        if (isMounted) {
+          setLoading(false)
+        }
       }
     }
 
     loadEvents()
-  }, [])
+
+    return () => {
+      isMounted = false
+    }
+  }, [transformEvents])
 
   const handleSelectEvent = useCallback((event: CalendarEvent) => {
     console.log('Event selected:', event)
     // Aqui você pode abrir um modal com detalhes do evento
   }, [])
 
-  const EventComponent = ({ event }: { event: CalendarEvent }) => (
+  const EventComponent = useCallback(({ event }: { event: CalendarEvent }) => (
     <div className="p-1 h-full overflow-hidden">
       <div className="font-medium text-xs truncate text-white">
         {event.title}
@@ -114,9 +136,9 @@ export function FullCalendarComponent() {
         </div>
       )}
     </div>
-  )
+  ), [])
 
-  const eventStyleGetter = (event: CalendarEvent) => {
+  const eventStyleGetter = useCallback((event: CalendarEvent) => {
     const backgroundColor = event.resource?.color || categoryColors.blue
     
     return {
@@ -129,9 +151,9 @@ export function FullCalendarComponent() {
         padding: '2px 4px'
       }
     }
-  }
+  }, [categoryColors])
 
-  const CustomToolbar = ({ onNavigate, onView, views, view, localizer, label }: any) => {
+  const CustomToolbar = useCallback(({ onNavigate, onView, view, localizer, label }: any) => {
     const navigate = (action: 'PREV' | 'NEXT' | 'TODAY') => {
       onNavigate(action)
     }
@@ -188,7 +210,7 @@ export function FullCalendarComponent() {
         </div>
       </div>
     )
-  }
+  }, [currentView])
 
   if (loading) {
     return (
@@ -202,10 +224,7 @@ export function FullCalendarComponent() {
   return (
     <div className="space-y-6">
       {/* Calendar */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+      <div
         className="bg-white rounded-xl border border-gray-100 overflow-hidden"
         style={{ height: '600px' }}
       >
@@ -236,13 +255,17 @@ export function FullCalendarComponent() {
             timeGutterFormat: 'HH:mm',
             eventTimeRangeFormat: ({ start, end }, culture, localizer) =>
               localizer?.format(start, 'HH:mm', culture) + ' - ' + localizer?.format(end, 'HH:mm', culture),
-            dayFormat: 'ddd DD/MM',
-            dayHeaderFormat: 'dddd, DD [de] MMMM',
+            dayFormat: 'EEE dd/MM',
+            dayHeaderFormat: 'EEEE, dd \'de\' MMMM',
             dayRangeHeaderFormat: ({ start, end }, culture, localizer) =>
-              localizer?.format(start, 'DD [de] MMMM', culture) + ' - ' + localizer?.format(end, 'DD [de] MMMM', culture)
+              localizer?.format(start, 'dd \'de\' MMMM', culture) + ' - ' + localizer?.format(end, 'dd \'de\' MMMM', culture)
           }}
+          culture="pt-BR"
         />
-      </motion.div>
+      </div>
     </div>
   )
 }
+
+// Export default para lazy loading
+export default FullCalendarComponent

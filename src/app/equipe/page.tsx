@@ -12,9 +12,42 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Plus, Search, Users, Mail, Phone, Edit, Trash2, User } from "lucide-react"
 import { Equipe } from "@/lib/types/events"
-import { getEquipe } from "@/lib/supabase/queries-extended"
 import { motion } from "framer-motion"
 import { useToast } from "@/hooks/use-toast"
+
+// Mock data local para equipe
+const getMockEquipe = (): Equipe[] => [
+  {
+    id: "1",
+    nome: "Ana Silva Santos",
+    funcao: "Coordenadora Pedagógica",
+    email: "ana.santos@secti.edu.br",
+    telefone: "11987654321",
+    avatar_url: "/avatars/ana.jpg",
+    ativo: true,
+    created_at: "2024-01-01T00:00:00Z"
+  },
+  {
+    id: "2",
+    nome: "Carlos Eduardo Lima",
+    funcao: "Instrutor de Tecnologia",
+    email: "carlos.lima@secti.edu.br",
+    telefone: "11987654322",
+    avatar_url: "/avatars/carlos.jpg",
+    ativo: true,
+    created_at: "2024-01-15T00:00:00Z"
+  },
+  {
+    id: "3",
+    nome: "Maria Santos",
+    funcao: "Designer Instrucional",
+    email: "maria.santos@secti.edu.br",
+    telefone: "11987654323",
+    avatar_url: "/avatars/maria.jpg",
+    ativo: true,
+    created_at: "2024-02-01T00:00:00Z"
+  }
+]
 
 export default function EquipePage() {
   const [equipe, setEquipe] = useState<Equipe[]>([])
@@ -30,7 +63,7 @@ export default function EquipePage() {
     async function loadEquipe() {
       try {
         setIsLoading(true)
-        const data = await getEquipe()
+        const data = getMockEquipe()
         setEquipe(data)
         setFilteredEquipe(data)
       } catch (error) {

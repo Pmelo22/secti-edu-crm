@@ -7,10 +7,10 @@ import { z } from "zod"
 // GET /api/events/[id] - Buscar evento por ID
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params
+    const { id } = await params
 
     if (!id) {
       return NextResponse.json(
@@ -22,13 +22,14 @@ export async function GET(
     const supabase = await createClient()
 
     const { data: event, error } = await supabase
-      .from("educational_events")
+      .from("events")
       .select(`
         *,
-        event_categories (
+        category:categorias (
           id,
-          name,
-          color
+          nome,
+          cor,
+          icone
         ),
         event_equipe (
           equipe_id,
@@ -79,10 +80,10 @@ export async function GET(
 // PUT /api/events/[id] - Atualizar evento
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params
+    const { id } = await params
     const body = await request.json()
 
     if (!id) {
@@ -99,7 +100,7 @@ export async function PUT(
 
     // Buscar dados atuais para auditoria
     const { data: currentEvent, error: fetchError } = await supabase
-      .from("educational_events")
+      .from("events")
       .select("*")
       .eq("id", id)
       .single()
@@ -122,7 +123,7 @@ export async function PUT(
     // Verificar conflitos de horário/local (excluindo o próprio evento)
     if (!validatedData.is_online && validatedData.local_texto) {
       const { data: conflicts } = await supabase
-        .from("educational_events")
+        .from("events")
         .select("id, title")
         .eq("cidade", validatedData.cidade)
         .eq("local_texto", validatedData.local_texto)
@@ -169,7 +170,7 @@ export async function PUT(
 
     // Atualizar evento
     const { data: updatedEvent, error: updateError } = await supabase
-      .from("educational_events")
+      .from("events")
       .update(updatedData)
       .eq("id", id)
       .select()
@@ -246,10 +247,10 @@ export async function PUT(
 // DELETE /api/events/[id] - Excluir evento
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params
+    const { id } = await params
 
     if (!id) {
       return NextResponse.json(
@@ -262,7 +263,7 @@ export async function DELETE(
 
     // Buscar dados do evento antes de excluir (para auditoria)
     const { data: eventToDelete, error: fetchError } = await supabase
-      .from("educational_events")
+      .from("events")
       .select("*")
       .eq("id", id)
       .single()
@@ -284,7 +285,7 @@ export async function DELETE(
 
     // Verificar se o evento pode ser excluído
     // (por exemplo, se há participantes confirmados)
-    if (eventToDelete.current_participants > 0) {
+    if (eventToDelete.current_participants && eventToDelete.current_participants > 0) {
       return NextResponse.json(
         { 
           success: false, 
@@ -297,7 +298,7 @@ export async function DELETE(
 
     // Excluir evento (as associações serão removidas automaticamente por CASCADE)
     const { error: deleteError } = await supabase
-      .from("educational_events")
+      .from("events")
       .delete()
       .eq("id", id)
 

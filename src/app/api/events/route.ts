@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { eventSchema, searchFiltersSchema } from "@/lib/validations/schemas"
-import { logEventCreate, logEventUpdate, getClientIP, getUserAgent } from "@/lib/audit/logger"
-import { z } from "zod"
 
 // GET /api/events - Listar eventos com filtros
 export async function GET(request: NextRequest) {
+  console.log('API: Starting events fetch...')
+  
   try {
     const { searchParams } = new URL(request.url)
+    console.log('API: Query params:', Object.fromEntries(searchParams.entries()))
     
     // Extrair filtros dos query params
     const filters = {
@@ -15,9 +15,8 @@ export async function GET(request: NextRequest) {
       category: searchParams.get('category') || undefined,
       event_type: searchParams.get('event_type') || undefined,
       status: searchParams.get('status') || undefined,
-      turno: searchParams.get('turno') as 'MANHA' | 'TARDE' | 'NOITE' || undefined,
+      turno: searchParams.get('turno') || undefined,
       cidade: searchParams.get('cidade') || undefined,
-      responsavel: searchParams.get('responsavel') || undefined,
       date_from: searchParams.get('date_from') || undefined,
       date_to: searchParams.get('date_to') || undefined,
       price_min: searchParams.get('price_min') ? Number(searchParams.get('price_min')) : undefined,
@@ -26,111 +25,111 @@ export async function GET(request: NextRequest) {
       has_certificate: searchParams.get('has_certificate') ? searchParams.get('has_certificate') === 'true' : undefined,
     }
 
-    // Validar filtros
-    const validatedFilters = searchFiltersSchema.parse(filters)
+    console.log('API: Filters extracted:', filters)
 
     const supabase = await createClient()
+    console.log('API: Supabase client created')
 
+    // Consulta com categorias incluídas
     let query = supabase
-      .from("educational_events")
+      .from("events")
       .select(`
-        *,
-        event_categories (
+        id,
+        title,
+        nome_popular,
+        description,
+        event_type,
+        category_id,
+        start_date,
+        end_date,
+        turno,
+        cidade,
+        local_texto,
+        is_online,
+        online_link,
+        max_participants,
+        current_participants,
+        price,
+        status,
+        instructor_name,
+        instructor_email,
+        certificate_available,
+        notas,
+        latitude,
+        longitude,
+        created_at,
+        updated_at,
+        category:categorias(
           id,
-          name,
-          color
-        ),
-        event_equipe (
-          equipe_id,
-          papel,
-          equipe (
-            id,
-            nome,
-            funcao,
-            avatar_url
-          )
+          nome,
+          cor,
+          icone
         )
       `)
 
-    // Aplicar filtros
-    if (validatedFilters.search) {
-      query = query.or(`title.ilike.%${validatedFilters.search}%,description.ilike.%${validatedFilters.search}%,nome_popular.ilike.%${validatedFilters.search}%`)
+    console.log('API: Base query created')
+
+    // Aplicar filtros simples primeiro
+    if (filters.search) {
+      console.log('API: Applying search filter:', filters.search)
+      query = query.or(`title.ilike.%${filters.search}%,description.ilike.%${filters.search}%,nome_popular.ilike.%${filters.search}%`)
     }
 
-    if (validatedFilters.category) {
-      query = query.eq("category_id", validatedFilters.category)
+    if (filters.status && filters.status !== 'all') {
+      console.log('API: Applying status filter:', filters.status)
+      query = query.eq("status", filters.status)
     }
 
-    if (validatedFilters.event_type) {
-      query = query.eq("event_type", validatedFilters.event_type)
+    if (filters.category && filters.category !== 'all') {
+      console.log('API: Applying category filter:', filters.category)
+      query = query.eq("category_id", filters.category)
     }
 
-    if (validatedFilters.status) {
-      query = query.eq("status", validatedFilters.status)
+    if (filters.turno && filters.turno !== 'all') {
+      console.log('API: Applying turno filter:', filters.turno)
+      query = query.eq("turno", filters.turno)
     }
 
-    if (validatedFilters.turno) {
-      query = query.eq("turno", validatedFilters.turno)
+    if (filters.cidade) {
+      console.log('API: Applying cidade filter:', filters.cidade)
+      query = query.eq("cidade", filters.cidade)
     }
 
-    if (validatedFilters.cidade) {
-      query = query.eq("cidade", validatedFilters.cidade)
+    if (filters.date_from) {
+      console.log('API: Applying date_from filter:', filters.date_from)
+      query = query.gte("start_date", filters.date_from)
     }
 
-    if (validatedFilters.date_from) {
-      query = query.gte("start_date", validatedFilters.date_from)
+    if (filters.date_to) {
+      console.log('API: Applying date_to filter:', filters.date_to)
+      query = query.lte("start_date", filters.date_to)
     }
 
-    if (validatedFilters.date_to) {
-      query = query.lte("start_date", validatedFilters.date_to)
+    if (filters.is_online !== undefined) {
+      console.log('API: Applying is_online filter:', filters.is_online)
+      query = query.eq("is_online", filters.is_online)
     }
 
-    if (validatedFilters.price_min !== undefined) {
-      query = query.gte("price", validatedFilters.price_min)
+    if (filters.has_certificate !== undefined) {
+      console.log('API: Applying has_certificate filter:', filters.has_certificate)
+      query = query.eq("certificate_available", filters.has_certificate)
     }
 
-    if (validatedFilters.price_max !== undefined) {
-      query = query.lte("price", validatedFilters.price_max)
-    }
-
-    if (validatedFilters.is_online !== undefined) {
-      query = query.eq("is_online", validatedFilters.is_online)
-    }
-
-    if (validatedFilters.has_certificate !== undefined) {
-      query = query.eq("certificate_available", validatedFilters.has_certificate)
-    }
-
-    // Filtro por responsável (equipe)
-    if (validatedFilters.responsavel) {
-      const { data: eventIds } = await supabase
-        .from("event_equipe")
-        .select("event_id")
-        .eq("equipe_id", validatedFilters.responsavel)
-
-      if (eventIds && eventIds.length > 0) {
-        query = query.in("id", eventIds.map((item: any) => item.event_id))
-      } else {
-        // Se não há eventos para este responsável, retornar array vazio
-        return NextResponse.json({
-          success: true,
-          data: [],
-          total: 0
-        })
-      }
-    }
-
+    // Ordenar por data
     query = query.order("start_date", { ascending: true })
 
+    console.log('API: Executing query...')
     const { data, error } = await query
 
     if (error) {
-      console.error("Erro ao buscar eventos:", error)
+      console.error('API: Query error:', error)
       return NextResponse.json(
-        { success: false, error: "Erro ao buscar eventos" },
+        { success: false, error: `Database error: ${error.message}`, code: error.code },
         { status: 500 }
       )
     }
+
+    console.log('API: Query successful. Results:', data?.length || 0)
 
     return NextResponse.json({
       success: true,
@@ -139,17 +138,10 @@ export async function GET(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error("Erro na API de eventos:", error)
+    console.error('API: Catch block error:', error)
     
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: "Parâmetros inválidos", details: error.errors },
-        { status: 400 }
-      )
-    }
-
     return NextResponse.json(
-      { success: false, error: "Erro interno do servidor" },
+      { success: false, error: `Internal error: ${error instanceof Error ? error.message : 'Unknown error'}` },
       { status: 500 }
     )
   }
@@ -159,42 +151,63 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
+    console.log('API: POST - Data received:', body)
     
-    console.log("Dados recebidos:", body)
-    
-    // Validar dados de entrada
-    const validatedData = eventSchema.parse(body)
+    const supabase = await createClient()
 
-    console.log("Dados validados:", validatedData)
-
-    // Por enquanto, simular criação bem-sucedida
-    const mockEvent = {
-      id: Math.random().toString(36).substr(2, 9),
-      ...validatedData,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+    // Preparar dados básicos
+    const eventData = {
+      title: body.title,
+      nome_popular: body.nome_popular || null,
+      description: body.description || null,
+      event_type: (body.event_type || 'CAPACITACAO').toUpperCase(),
+      start_date: body.start_date,
+      end_date: body.end_date,
+      turno: body.turno || 'MANHA',
+      cidade: body.cidade || 'São Luís',
+      local_texto: body.local_texto || body.location || 'Local a definir',
+      is_online: body.is_online || false,
+      online_link: body.online_link || null,
+      max_participants: body.max_participants || 50,
+      current_participants: 0,
+      price: body.price || 0,
+      status: body.status || 'PENDENTE',
+      instructor_name: body.instructor_name || null,
+      instructor_email: body.instructor_email || null,
+      certificate_available: body.certificate_available || false,
+      notas: body.notas || null
     }
 
-    console.log("Evento simulado criado:", mockEvent)
+    console.log('API: Event data prepared:', eventData)
+
+    // Inserir evento
+    const { data: eventCreated, error: eventError } = await supabase
+      .from("events")
+      .insert(eventData)
+      .select()
+      .single()
+
+    if (eventError) {
+      console.error('API: Insert error:', eventError)
+      return NextResponse.json(
+        { success: false, error: "Erro ao criar evento: " + eventError.message },
+        { status: 500 }
+      )
+    }
+
+    console.log('API: Event created successfully:', eventCreated)
 
     return NextResponse.json({
       success: true,
-      data: mockEvent,
+      data: eventCreated,
       message: "Evento criado com sucesso"
     }, { status: 201 })
 
   } catch (error) {
-    console.error("Erro na criação de evento:", error)
+    console.error('API: POST error:', error)
     
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: "Dados inválidos", details: error.errors },
-        { status: 400 }
-      )
-    }
-
     return NextResponse.json(
-      { success: false, error: "Erro interno do servidor" },
+      { success: false, error: "Erro interno do servidor: " + (error instanceof Error ? error.message : 'Erro desconhecido') },
       { status: 500 }
     )
   }

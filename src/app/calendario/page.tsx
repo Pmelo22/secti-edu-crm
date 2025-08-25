@@ -3,18 +3,27 @@
 import { useState, useEffect, useCallback, Suspense } from "react"
 import { PageHeader } from "@/components/navigation/main-navigation"
 import { Button } from "@/components/ui/button"
-import { Calendar, momentLocalizer, View } from 'react-big-calendar'
-import moment from 'moment'
-import 'moment/locale/pt-br'
+import { Calendar, dateFnsLocalizer, View } from 'react-big-calendar'
+import { format, parse, startOfWeek, getDay } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
 import { motion } from "framer-motion"
 import { MapPin, ChevronLeft, ChevronRight, Download, ExternalLink, Settings } from "lucide-react"
 import { getWeeklyEvents, getAllActiveEvents, type Event } from "@/lib/client-queries"
 import { useToast } from "@/hooks/use-toast"
 import { Card } from "@/components/ui/card"
 
-// Configurar moment para português
-moment.locale('pt-br')
-const localizer = momentLocalizer(moment)
+// Configurar date-fns para português
+const locales = {
+  'pt-BR': ptBR,
+}
+
+const localizer = dateFnsLocalizer({
+  format,
+  parse,
+  startOfWeek,
+  getDay,
+  locales,
+})
 
 interface CalendarEvent {
   id: string
@@ -87,7 +96,7 @@ function CalendarioContent() {
         console.log(`📅 Calendário carregando ${eventsData.length} eventos`)
         
         const formattedEvents: CalendarEvent[] = eventsData.map((event: Event) => {
-          const color = categoryColors[event.event_categories?.color || 'blue'] || categoryColors.blue
+          const color = event.category?.cor || '#3B82F6'
           
           return {
             id: event.id,
@@ -96,9 +105,9 @@ function CalendarioContent() {
             end: new Date(event.end_date),
             resource: {
               description: event.description,
-              location: event.location,
+              location: event.local_texto,
               participants: event.current_participants || 0,
-              category: event.event_categories?.name || 'Geral',
+              category: event.category?.nome || 'Geral',
               color: color
             }
           }
@@ -304,7 +313,7 @@ function CalendarioContent() {
             <div>
               <h3 className="font-medium text-yellow-900">{selectedEvent.title}</h3>
               <p className="text-sm text-yellow-800 mt-1">
-                📍 {selectedEvent.location} • 
+                📍 {selectedEvent.local_texto} • 
                 📅 {new Date(selectedEvent.start_date).toLocaleDateString('pt-BR')} • 
                 ⏰ {new Date(selectedEvent.start_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
               </p>
@@ -360,12 +369,12 @@ function CalendarioContent() {
             timeGutterFormat: 'HH:mm',
             eventTimeRangeFormat: ({ start, end }, culture, localizer) =>
               localizer?.format(start, 'HH:mm', culture) + ' - ' + localizer?.format(end, 'HH:mm', culture),
-            dayFormat: 'ddd DD/MM',
-            dayHeaderFormat: 'dddd, DD [de] MMMM',
+            dayFormat: 'eee dd/MM',
+            dayHeaderFormat: 'eeee, dd \'de\' MMMM',
             dayRangeHeaderFormat: ({ start, end }, culture, localizer) =>
-              localizer?.format(start, 'DD [de] MMMM', culture) + ' - ' + localizer?.format(end, 'DD [de] MMMM', culture),
-            monthHeaderFormat: 'MMMM [de] YYYY',
-            weekdayFormat: 'dddd'
+              localizer?.format(start, 'dd \'de\' MMMM', culture) + ' - ' + localizer?.format(end, 'dd \'de\' MMMM', culture),
+            monthHeaderFormat: 'MMMM \'de\' yyyy',
+            weekdayFormat: 'eeee'
           }}
         />
       </motion.div>
