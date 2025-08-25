@@ -108,24 +108,12 @@ export const eventSchema = z.object({
     message: "Tipo de evento inválido"
   }).default('CAPACITACAO'),
   category_id: z.string().uuid().optional().nullable(),
-  start_date: z.string().refine((val) => {
-    // Aceita formato ISO datetime ou formato de input datetime
-    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d{3})?Z?$/.test(val) || 
-           /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(val)
-  }, "Formato de data inválido").transform((val) => {
-    // Se não tem segundos, adiciona
-    if (val.length === 16) return val + ':00'
-    return val
-  }),
-  end_date: z.string().refine((val) => {
-    // Aceita formato ISO datetime ou formato de input datetime
-    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d{3})?Z?$/.test(val) || 
-           /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(val)
-  }, "Formato de data inválido").transform((val) => {
-    // Se não tem segundos, adiciona
-    if (val.length === 16) return val + ':00'
-    return val
-  }),
+  start_date: z.string()
+    .refine(isValidDateString, "Formato de data inválido")
+    .transform(normalizeDateString),
+  end_date: z.string()
+    .refine(isValidDateString, "Formato de data inválido")
+    .transform(normalizeDateString),
   turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
   cidade: z.string().min(1, "Cidade é obrigatória").max(100, "Nome da cidade muito longo").optional(),
   location: z.string().max(200, "Localização muito longa").optional().nullable(),
