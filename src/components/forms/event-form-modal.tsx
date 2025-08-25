@@ -1,148 +1,242 @@
-"use client"
+'use client'
 
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { motion } from 'framer-motion'
+import { 
+  Calendar as CalendarIcon, 
+  Clock, 
+  MapPin, 
+  Users, 
+  BookOpen, 
+  Settings, 
+  Save, 
+  X,
+  Sparkles,
+  GraduationCap,
+  UserCheck,
+  Wrench
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { z } from 'zod'
-import { format, parseISO } from 'date-fns'
-import { CalendarIcon, Clock, MapPin, Users, FileText, Save, X } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
-
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Calendar } from '@/components/ui/calendar'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { Badge } from '@/components/ui/badge'
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogDescription,
+  DialogHeader, 
+  DialogTitle 
+} from '@/components/ui/dialog'
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { StatusBadge } from '@/components/badges/event-badges'
-import { cn } from '@/lib/utils'
-import { Event } from '@/lib/types/events'
+import { LocationPicker, type LocationPoint } from '@/components/ui/location-picker'
+import { CATEGORY_NAMES } from '@/lib/categories'
+import type { Event } from '@/lib/types/events'
 
-// Schema específico para o formulário do calendário
-const calendarEventSchema = z.object({
-  title: z.string().min(1, "Título é obrigatório").max(200, "Título muito longo"),
-  nome_popular: z.string().max(100, "Nome popular muito longo").optional(),
-  description: z.string().max(2000, "Descrição muito longa").optional(),
-  start_date: z.string().min(1, "Data de início é obrigatória"),
-  end_date: z.string().min(1, "Data de fim é obrigatória"),
+// Schema simples para o modal
+const simpleEventSchema = z.object({
+  title: z.string().min(1, "Título é obrigatório"),
+  nome_popular: z.string().optional(),
+  description: z.string().optional(),
+  categoria: z.string().optional(),
   status: z.enum(['PENDENTE', 'CONFIRMADO', 'ADIADO', 'CANCELADO', 'CONCLUIDO']),
   turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
-  cidade: z.string().max(100, "Nome da cidade muito longo").optional(),
-  publico_alvo: z.string().max(500, "Público alvo muito longo").optional(),
-  capacidade_maxima: z.number().int().positive().min(1).max(1000).optional(),
-}).refine((data) => new Date(data.start_date) < new Date(data.end_date), {
-  message: "Data de início deve ser anterior à data de fim",
-  path: ["end_date"]
+  capacidade_maxima: z.number().min(0).optional(),
+  participantes_presentes: z.number().min(0).optional(),
+  endereco_completo: z.string().optional(),
+  publico_alvo: z.string().optional(),
+  instructor_name: z.string().optional(),
+  instructor_email: z.string().optional(),
+  objetivos: z.string().optional(),
+  metodologia: z.string().optional(),
+  certificate_available: z.boolean().default(true),
+  start_date: z.string(),
+  end_date: z.string()
 })
 
-type CalendarEventFormData = z.infer<typeof calendarEventSchema>
+type SimpleEventFormData = z.infer<typeof simpleEventSchema>
 
 interface EventFormModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   event?: Event | null
-  onSubmit: (data: CalendarEventFormData) => Promise<void>
-  isLoading?: boolean
+  onSuccess?: () => void
 }
 
-export function EventFormModal({
-  open,
-  onOpenChange,
-  event,
-  onSubmit,
-  isLoading = false
-}: EventFormModalProps) {
-  const [selectedDate, setSelectedDate] = useState<Date>()
-  const [isSubmitting, setIsSubmitting] = useState(false)
+// Templates de eventos comuns
+const EVENT_TEMPLATES = [
+  {
+    id: 'workshop',
+    name: 'Workshop',
+    icon: Wrench,
+    data: {
+      categoria: 'Oficina de Robótica (Básica e/ou Avançada)',
+      turno: 'MANHA',
+      capacidade_maxima: 25,
+      publico_alvo: 'Professores da rede pública e estudantes de licenciatura'
+    }
+  },
+  {
+    id: 'course',
+    name: 'Curso',
+    icon: GraduationCap,
+    data: {
+      categoria: 'Oficina de Informática Básica',
+      turno: 'MANHA',
+      capacidade_maxima: 30,
+      publico_alvo: 'Professores e coordenadores pedagógicos'
+    }
+  },
+  {
+    id: 'seminar',
+    name: 'Seminário',
+    icon: UserCheck,
+    data: {
+      categoria: 'Oficina de IA Generativa',
+      turno: 'TARDE',
+      capacidade_maxima: 100,
+      publico_alvo: 'Comunidade educacional em geral'
+    }
+  },
+  {
+    id: 'training',
+    name: 'Treinamento',
+    icon: Sparkles,
+    data: {
+      categoria: 'Oficina de Games',
+      turno: 'MANHA',
+      capacidade_maxima: 20,
+      publico_alvo: 'Professores e técnicos em educação'
+    }
+  }
+]
 
-  const form = useForm<CalendarEventFormData>({
-    resolver: zodResolver(calendarEventSchema),
+const COMMON_CATEGORIES = CATEGORY_NAMES
+
+export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFormModalProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [selectedLocation, setSelectedLocation] = useState<LocationPoint | null>(null)
+
+  const form = useForm<SimpleEventFormData>({
+    resolver: zodResolver(simpleEventSchema),
     defaultValues: {
       title: '',
       nome_popular: '',
       description: '',
-      start_date: '',
-      end_date: '',
+      categoria: '',
       status: 'PENDENTE',
       turno: 'MANHA',
-      cidade: '',
+      capacidade_maxima: 30,
+      participantes_presentes: 0,
+      endereco_completo: '',
       publico_alvo: '',
-      capacidade_maxima: 50,
-    },
+      instructor_name: '',
+      instructor_email: '',
+      objetivos: '',
+      metodologia: '',
+      certificate_available: true,
+      start_date: '',
+      end_date: ''
+    }
   })
 
-  // Reset form quando o modal abre/fecha ou evento muda
+  // Preencher formulário quando um evento for passado
   useEffect(() => {
-    if (open && event) {
-      // Mapear status legados para os novos
-      let mappedStatus = event.status
-      if (['draft', 'published', 'cancelled', 'completed'].includes(event.status)) {
-        const statusMap: Record<string, 'PENDENTE' | 'CONFIRMADO' | 'ADIADO' | 'CANCELADO' | 'CONCLUIDO'> = {
-          'draft': 'PENDENTE',
-          'published': 'CONFIRMADO',
-          'cancelled': 'CANCELADO',
-          'completed': 'CONCLUIDO'
-        }
-        mappedStatus = statusMap[event.status] || 'PENDENTE'
-      }
-
-      // Mapear turno
-      let mappedTurno: 'MANHA' | 'TARDE' | 'NOITE' = 'MANHA'
-      if (event.turno) {
-        const turnoMap: Record<string, 'MANHA' | 'TARDE' | 'NOITE'> = {
-          'MATUTINO': 'MANHA',
-          'VESPERTINO': 'TARDE',
-          'NOTURNO': 'NOITE',
-          'MANHA': 'MANHA',
-          'TARDE': 'TARDE',
-          'NOITE': 'NOITE'
-        }
-        mappedTurno = turnoMap[event.turno] || 'MANHA'
-      }
-
+    if (event) {
       form.reset({
-        title: event.title,
+        title: event.title || '',
         nome_popular: event.nome_popular || '',
         description: event.description || '',
-        start_date: format(new Date(event.start_date), "yyyy-MM-dd'T'HH:mm"),
-        end_date: format(new Date(event.end_date), "yyyy-MM-dd'T'HH:mm"),
-        status: mappedStatus as 'PENDENTE' | 'CONFIRMADO' | 'ADIADO' | 'CANCELADO' | 'CONCLUIDO',
-        turno: mappedTurno,
-        cidade: event.cidade || '',
+        categoria: (event as any).categoria || '',
+        status: (event.status as any) || 'PENDENTE',
+        turno: (event.turno as any) || 'MANHA',
+        capacidade_maxima: (event as any).capacidade_maxima || 30,
+        participantes_presentes: (event as any).participantes_presentes || 0,
+        endereco_completo: (event as any).endereco_completo || '',
         publico_alvo: (event as any).publico_alvo || '',
-        capacidade_maxima: (event as any).capacidade_maxima || 50,
+        instructor_name: event.instructor_name || '',
+        instructor_email: event.instructor_email || '',
+        objetivos: (event as any).objetivos || '',
+        metodologia: (event as any).metodologia || '',
+        certificate_available: event.certificate_available || true,
+        start_date: event.start_date || '',
+        end_date: event.end_date || ''
       })
-      setSelectedDate(new Date(event.start_date))
-    } else if (open && !event) {
-      const now = new Date()
-      const defaultStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0)
-      const defaultEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 17, 0)
-      
-      form.reset({
-        title: '',
-        nome_popular: '',
-        description: '',
-        start_date: format(defaultStart, "yyyy-MM-dd'T'HH:mm"),
-        end_date: format(defaultEnd, "yyyy-MM-dd'T'HH:mm"),
-        status: 'PENDENTE',
-        turno: 'MANHA',
-        cidade: '',
-        publico_alvo: '',
-        capacidade_maxima: 50,
-      })
-      setSelectedDate(defaultStart)
-    }
-  }, [open, event, form])
 
-  const handleSubmit = async (data: CalendarEventFormData) => {
+      if (event.start_date) {
+        // Data será preenchida automaticamente pelo form.reset
+      }
+
+      if (event.latitude && event.longitude) {
+        setSelectedLocation({
+          lat: event.latitude,
+          lng: event.longitude
+        })
+      }
+    } else {
+      form.reset()
+      setSelectedLocation(null)
+    }
+  }, [event, form])
+
+  const handleLocationChange = (location: LocationPoint | null) => {
+    setSelectedLocation(location)
+  }
+
+  const applyTemplate = (template: typeof EVENT_TEMPLATES[0]) => {
+    Object.entries(template.data).forEach(([key, value]) => {
+      form.setValue(key as keyof SimpleEventFormData, value as any)
+    })
+  }
+
+  const handleSubmit = async (data: SimpleEventFormData) => {
+    setIsSubmitting(true)
+    
     try {
-      setIsSubmitting(true)
-      await onSubmit(data)
+      // Adicionar coordenadas se selecionadas
+      const finalData = {
+        ...data,
+        latitude: selectedLocation?.lat || null,
+        longitude: selectedLocation?.lng || null
+      }
+
+      const url = event ? `/api/events/${event.id}` : '/api/events'
+      const method = event ? 'PUT' : 'POST'
+      
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(finalData),
+      })
+
+      if (!response.ok) {
+        throw new Error('Erro ao salvar evento')
+      }
+
+      onSuccess?.()
       onOpenChange(false)
+      form.reset()
+      setSelectedLocation(null)
     } catch (error) {
       console.error('Erro ao salvar evento:', error)
     } finally {
@@ -150,62 +244,19 @@ export function EventFormModal({
     }
   }
 
-  const handleDateSelect = (date: Date | undefined) => {
-    if (!date) return
-    
-    setSelectedDate(date)
-    
-    // Atualizar as datas do formulário mantendo os horários
-    const currentStart = form.getValues('start_date')
-    const currentEnd = form.getValues('end_date')
-    
-    let startTime = '09:00'
-    let endTime = '17:00'
-    
-    if (currentStart) {
-      const startDate = parseISO(currentStart)
-      startTime = format(startDate, 'HH:mm')
-    }
-    
-    if (currentEnd) {
-      const endDate = parseISO(currentEnd)
-      endTime = format(endDate, 'HH:mm')
-    }
-    
-    const newStart = format(date, "yyyy-MM-dd") + 'T' + startTime
-    const newEnd = format(date, "yyyy-MM-dd") + 'T' + endTime
-    
-    form.setValue('start_date', newStart)
-    form.setValue('end_date', newEnd)
-  }
-
-  const statusOptions = [
-    { value: 'PENDENTE', label: 'Pendente', color: 'amber' },
-    { value: 'CONFIRMADO', label: 'Confirmado', color: 'emerald' },
-    { value: 'ADIADO', label: 'Adiado', color: 'orange' },
-    { value: 'CANCELADO', label: 'Cancelado', color: 'red' },
-    { value: 'CONCLUIDO', label: 'Concluído', color: 'gray' },
-  ] as const
-
-  const turnoOptions = [
-    { value: 'MANHA', label: 'Manhã (06:00 - 12:00)' },
-    { value: 'TARDE', label: 'Tarde (12:00 - 18:00)' },
-    { value: 'NOITE', label: 'Noite (18:00 - 24:00)' },
-  ] as const
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent 
+        className="w-[95vw] max-w-[1400px] max-h-[95vh] overflow-y-auto"
+        style={{ width: '95vw', maxWidth: '1400px' }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center space-x-2">
             <CalendarIcon className="h-5 w-5" />
-            <span>{event ? 'Editar Evento' : 'Novo Evento'}</span>
+            <span>{event ? 'Editar' : 'Criar'} Evento</span>
           </DialogTitle>
           <DialogDescription>
-            {event 
-              ? 'Edite as informações do evento educacional.'
-              : 'Crie um novo evento educacional preenchendo as informações abaixo.'
-            }
+            {event ? 'Edite as informações do evento abaixo.' : 'Preencha as informações para criar um novo evento.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -214,141 +265,110 @@ export function EventFormModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Coluna da Esquerda */}
               <div className="space-y-4">
-                {/* Informações Básicas */}
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold flex items-center space-x-2">
-                    <FileText className="h-4 w-4" />
-                    <span>Informações Básicas</span>
-                  </h3>
+                <h3 className="text-lg font-semibold flex items-center space-x-2">
+                  <CalendarIcon className="h-4 w-4" />
+                  <span>Informações Básicas</span>
+                </h3>
 
-                  <FormField
-                    control={form.control}
-                    name="title"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Título do Evento *</FormLabel>
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Título do Evento *</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="Ex: Workshop de Robótica Educacional" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="nome_popular"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nome Popular</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="Ex: Robótica para Iniciantes" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Nome simplificado para divulgação
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Descrição</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Descreva o evento..." 
+                          className="min-h-[80px]"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="categoria"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Categoria</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                          <Input 
-                            placeholder="Ex: Workshop de React.js" 
-                            {...field} 
-                          />
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione uma categoria" />
+                          </SelectTrigger>
                         </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                        <SelectContent>
+                          {COMMON_CATEGORIES.map((category) => (
+                            <SelectItem key={category} value={category}>
+                              {category}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
+                <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
-                    name="nome_popular"
+                    name="status"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nome Popular</FormLabel>
-                        <FormControl>
-                          <Input 
-                            placeholder="Ex: React Workshop 2024" 
-                            {...field} 
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          Nome simplificado para exibição no calendário
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="description"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Descrição</FormLabel>
-                        <FormControl>
-                          <Textarea 
-                            placeholder="Descreva o evento, objetivos, metodologia..."
-                            className="min-h-[100px]"
-                            {...field} 
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
-                {/* Status e Configurações */}
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold">Configurações</h3>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="status"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Status</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Selecione o status" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {statusOptions.map((option) => (
-                                <SelectItem key={option.value} value={option.value}>
-                                  <div className="flex items-center space-x-2">
-                                    <StatusBadge status={option.value} />
-                                    <span>{option.label}</span>
-                                  </div>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="capacidade_maxima"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Capacidade Máxima</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              min="1"
-                              max="1000"
-                              value={field.value || ''}
-                              onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-
-                  <FormField
-                    control={form.control}
-                    name="turno"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Turno</FormLabel>
+                        <FormLabel>Status</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Selecione o turno" />
+                              <SelectValue placeholder="Selecione o status" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {turnoOptions.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                              </SelectItem>
-                            ))}
+                            <SelectItem value="PENDENTE">Pendente</SelectItem>
+                            <SelectItem value="CONFIRMADO">Confirmado</SelectItem>
+                            <SelectItem value="ADIADO">Adiado</SelectItem>
+                            <SelectItem value="CANCELADO">Cancelado</SelectItem>
+                            <SelectItem value="CONCLUIDO">Concluído</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -356,101 +376,88 @@ export function EventFormModal({
                     )}
                   />
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="capacidade_maxima"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Participantes previstos</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            placeholder="Ex: 30"
+                            {...field} 
+                            onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="participantes_presentes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Participantes presentes</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            placeholder="Ex: 25"
+                            {...field} 
+                            onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="turno"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Turno</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o turno" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="MANHA">Manhã</SelectItem>
+                          <SelectItem value="TARDE">Tarde</SelectItem>
+                          <SelectItem value="NOITE">Noite</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
               {/* Coluna da Direita */}
               <div className="space-y-4">
-                {/* Data e Horário */}
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold flex items-center space-x-2">
-                    <Clock className="h-4 w-4" />
-                    <span>Data e Horário</span>
-                  </h3>
+                <h3 className="text-lg font-semibold flex items-center space-x-2">
+                  <MapPin className="h-4 w-4" />
+                  <span>Local e Data</span>
+                </h3>
 
-                  {/* Seletor de Data */}
-                  <div>
-                    <Label>Data do Evento</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal mt-2",
-                            !selectedDate && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {selectedDate ? (
-                            format(selectedDate, "dd/MM/yyyy")
-                          ) : (
-                            "Selecione uma data"
-                          )}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={selectedDate}
-                          onSelect={handleDateSelect}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="start_date"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Início</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="datetime-local" 
-                              {...field} 
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="end_date"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Fim</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="datetime-local" 
-                              {...field} 
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </div>
-
-                {/* Localização e Público */}
-                <div className="space-y-4">
-                  <h3 className="text-lg font-semibold flex items-center space-x-2">
-                    <MapPin className="h-4 w-4" />
-                    <span>Localização e Público</span>
-                  </h3>
-
+                <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
-                    name="cidade"
+                    name="start_date"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Cidade</FormLabel>
+                        <FormLabel>Início</FormLabel>
                         <FormControl>
                           <Input 
-                            placeholder="Ex: São Paulo, Rio de Janeiro..." 
+                            type="datetime-local" 
                             {...field} 
                           />
                         </FormControl>
@@ -461,14 +468,13 @@ export function EventFormModal({
 
                   <FormField
                     control={form.control}
-                    name="publico_alvo"
+                    name="end_date"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Público Alvo</FormLabel>
+                        <FormLabel>Fim</FormLabel>
                         <FormControl>
-                          <Textarea 
-                            placeholder="Ex: Professores da rede pública, Estudantes de pedagogia..."
-                            className="min-h-[80px]"
+                          <Input 
+                            type="datetime-local" 
                             {...field} 
                           />
                         </FormControl>
@@ -478,36 +484,77 @@ export function EventFormModal({
                   />
                 </div>
 
-                {/* Preview do Evento */}
-                {form.watch('title') && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="p-4 border rounded-lg bg-muted/30"
-                  >
-                    <h4 className="font-medium mb-2">Preview do Evento</h4>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium">{form.watch('title')}</span>
-                        <StatusBadge status={form.watch('status')} />
-                      </div>
-                      {form.watch('nome_popular') && (
-                        <div className="text-muted-foreground">
-                          {form.watch('nome_popular')}
-                        </div>
-                      )}
-                      <div className="flex items-center space-x-4 text-xs text-muted-foreground">
-                        {form.watch('cidade') && (
-                          <span>📍 {form.watch('cidade')}</span>
-                        )}
-                        <span>⏰ {form.watch('turno')}</span>
-                        <span>👥 {form.watch('capacidade_maxima')} vagas</span>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
+                <FormField
+                  control={form.control}
+                  name="publico_alvo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Público Alvo</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Ex: Professores da rede pública, Estudantes de pedagogia..."
+                          className="min-h-[80px]"
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="instructor_name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nome do Instrutor</FormLabel>
+                      <FormControl>
+                        <Input 
+                          placeholder="Ex: João Silva" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* LocationPicker */}
+                <div>
+                  <h4 className="text-sm font-medium mb-2">Localização no Mapa</h4>
+                  <LocationPicker
+                    value={selectedLocation}
+                    onChange={handleLocationChange}
+                  />
+                </div>
               </div>
             </div>
+
+            {/* Preview do evento se há título */}
+            {form.watch('title') && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 border rounded-lg bg-muted/30"
+              >
+                <h4 className="font-medium mb-2">Preview do Evento</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">{form.watch('title')}</span>
+                    <StatusBadge status={form.watch('status')} />
+                  </div>
+                  {form.watch('nome_popular') && (
+                    <div className="text-muted-foreground">
+                      {form.watch('nome_popular')}
+                    </div>
+                  )}
+                  <div className="flex items-center space-x-4 text-xs text-muted-foreground">
+                    <span>⏰ {form.watch('turno')}</span>
+                    <span>👥 {form.watch('capacidade_maxima')} previstos / {form.watch('participantes_presentes')} presentes</span>
+                  </div>
+                </div>
+              </motion.div>
+            )}
 
             {/* Botões de Ação */}
             <div className="flex items-center justify-end space-x-2 pt-4 border-t">
@@ -522,7 +569,7 @@ export function EventFormModal({
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting || isLoading}
+                disabled={isSubmitting}
                 className="min-w-[120px]"
               >
                 {isSubmitting ? (

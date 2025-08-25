@@ -4,6 +4,7 @@ import { MapPin } from "lucide-react"
 import { Card } from "@/components/ui/card"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useEventsCache } from "@/hooks/use-events-cache"
+import { getCategoryIcon, getCategoryIconSvgPath } from "@/lib/categories"
 import { type Event } from "@/lib/types/events"
 
 // Coordenadas reais de São Luís, MA
@@ -200,24 +201,21 @@ export function RealMap() {
         if (!coordinates) continue
         
         const eventDate = new Date(event.start_date)
-        const categoryColors: { [key: string]: string } = {
-          'blue': '#3b82f6', 'green': '#10b981', 'purple': '#8b5cf6',
-          'orange': '#f97316', 'red': '#ef4444', 'yellow': '#eab308',
-          'pink': '#ec4899', 'indigo': '#6366f1', '#3B82F6': '#3b82f6',
-          '#10B981': '#10b981', '#8B5CF6': '#8b5cf6', '#F59E0B': '#f97316',
-          '#EF4444': '#ef4444', '#EAB308': '#eab308', '#EC4899': '#ec4899',
-          '#6366F1': '#6366f1',
-        }
-
-        const color = categoryColors[event.category?.cor || '#3b82f6'] || '#3b82f6'
+        
+        // Busca ícone e cor específicos da categoria
+        const categoryInfo = getCategoryIcon(event.category?.nome || '')
+        const color = categoryInfo.color
+        
+        // Gera SVG do ícone da categoria dinamicamente
+        const iconSvg = `<svg class="w-5 h-5 text-white" fill="currentColor" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24">
+          ${getCategoryIconSvgPath(event.category?.nome || '')}
+        </svg>`
         
         const eventMarker = createMarker(
           coordinates,
           `<div class="relative">
             <div class="w-10 h-10 rounded-full shadow-lg border-3 border-white flex items-center justify-center transform hover:scale-110 transition-transform cursor-pointer" style="background-color: ${color}">
-              <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
-              </svg>
+              ${iconSvg}
             </div>
             ${event.current_participants && event.current_participants > 0 ? `
               <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">

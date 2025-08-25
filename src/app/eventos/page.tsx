@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/badges/event-badges'
 import { EventFormModal } from '@/components/forms/event-form-modal'
+import CSVImportModal from '@/components/forms/csv-import-modal'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 
@@ -244,10 +245,13 @@ export default function EventosPage() {
             Gerencie e acompanhe eventos, cursos e capacitações
           </p>
         </div>
-        <Button onClick={() => setIsModalOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Novo Evento
-        </Button>
+        <div className="flex gap-2">
+          <CSVImportModal onImportComplete={() => fetchEvents()} />
+          <Button onClick={() => setIsModalOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Novo Evento
+          </Button>
+        </div>
       </div>
 
       {/* Filtros e Busca */}
@@ -482,8 +486,7 @@ export default function EventosPage() {
       <EventFormModal
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
-        onSubmit={handleCreateEvent}
-        isLoading={isCreating}
+        onSuccess={() => window.location.reload()}
       />
     </div>
   )
