@@ -379,49 +379,82 @@ export function RealMap() {
           padding: 0 !important;
           box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
           border: none !important;
-          max-width: 400px !important;
+          max-width: 90vw !important;
+          max-width: min(400px, 90vw) !important;
         }
+        
+        @media (max-width: 640px) {
+          .maplibregl-popup-content {
+            max-width: 85vw !important;
+            font-size: 14px !important;
+          }
+        }
+        
         .maplibregl-popup-close-button {
           right: 8px !important;
           top: 8px !important;
-          width: 24px !important;
-          height: 24px !important;
+          width: 20px !important;
+          height: 20px !important;
           background: rgba(255, 255, 255, 0.9) !important;
           border-radius: 50% !important;
           color: #374151 !important;
-          font-size: 16px !important;
+          font-size: 14px !important;
           font-weight: bold !important;
           border: none !important;
           box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
         }
+        
+        @media (max-width: 640px) {
+          .maplibregl-popup-close-button {
+            width: 24px !important;
+            height: 24px !important;
+            font-size: 16px !important;
+          }
+        }
+        
         .maplibregl-popup-close-button:hover {
           background: rgba(255, 255, 255, 1) !important;
           color: #111827 !important;
         }
+        
+        .maplibregl-control-container {
+          position: absolute !important;
+        }
+        
+        @media (max-width: 640px) {
+          .maplibregl-ctrl-group {
+            margin: 8px !important;
+          }
+          
+          .maplibregl-ctrl-group button {
+            width: 32px !important;
+            height: 32px !important;
+          }
+        }
       `}</style>
 
       {/* Container do Mapa Real */}
-      <div className="relative h-[600px] w-full rounded-2xl overflow-hidden border-2 border-gray-100 shadow-lg">
+      <div className="relative h-[300px] sm:h-[400px] lg:h-[500px] xl:h-[600px] w-full rounded-2xl overflow-hidden border-2 border-gray-100 shadow-lg">
         <div ref={mapContainer} className="w-full h-full" />
         
-        {/* Legenda Simples */}
-        <div className="absolute bottom-4 left-4 z-10">
-          <Card className="p-3 bg-white/95 backdrop-blur-sm border-0 shadow-lg">
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center space-x-2">
-                <div className="w-4 h-4 bg-gradient-to-br from-red-600 to-red-800 rounded-full border border-white"></div>
-                <span className="text-gray-700">SECTI - Sede</span>
+        {/* Legenda Responsiva */}
+        <div className="absolute bottom-2 sm:bottom-4 left-2 sm:left-4 z-10">
+          <Card className="p-2 sm:p-3 bg-white/95 backdrop-blur-sm border-0 shadow-lg">
+            <div className="space-y-1 sm:space-y-2 text-xs sm:text-sm">
+              <div className="flex items-center space-x-1 sm:space-x-2">
+                <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-red-600 to-red-800 rounded-full border border-white"></div>
+                <span className="text-gray-700">SECTI</span>
               </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-4 h-4 bg-gradient-to-br from-purple-600 to-purple-800 rounded-full border border-white"></div>
-                <span className="text-gray-700">Locomotiva Hub</span>
+              <div className="flex items-center space-x-1 sm:space-x-2">
+                <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-purple-600 to-purple-800 rounded-full border border-white"></div>
+                <span className="text-gray-700">Hub</span>
               </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-4 h-4 bg-blue-500 rounded-full border border-white"></div>
+              <div className="flex items-center space-x-1 sm:space-x-2">
+                <div className="w-3 h-3 sm:w-4 sm:h-4 bg-blue-500 rounded-full border border-white"></div>
                 <span className="text-gray-700">Eventos</span>
               </div>
-              <div className="text-xs text-gray-500 mt-2">
-                {validEvents.length} eventos exibidos
+              <div className="text-[10px] sm:text-xs text-gray-500 mt-1">
+                {validEvents.length} eventos
               </div>
             </div>
           </Card>

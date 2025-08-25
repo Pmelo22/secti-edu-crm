@@ -35,7 +35,7 @@ export function EventCard({ event, onEventClick }: EventCardProps) {
 
   const getTurnoDisplay = (turno: string | null | undefined) => {
     switch (turno) {
-      case "MANHA":
+      case "MANHÃ":
         return "Manhã"
       case "TARDE":
         return "Tarde"

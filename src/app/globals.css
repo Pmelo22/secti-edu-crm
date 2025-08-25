@@ -134,6 +134,47 @@
     scrollbar-gutter: stable;
   }
   
+  /* Responsive touch targets */
+  @media (pointer: coarse) {
+    button, a, input, select, textarea {
+      min-height: 44px;
+    }
+  }
+  
+  /* Safe area para dispositivos com notch */
+  .safe-area-pb {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  .safe-area-pt {
+    padding-top: env(safe-area-inset-top);
+  }
+  
+  .pb-safe {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  
+  /* Navegação mobile fixa */
+  .mobile-nav-fixed {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+  }
+  
+  /* Backdrop blur support */
+  .backdrop-blur-fallback {
+    background-color: rgba(255, 255, 255, 0.95);
+  }
+  
+  @supports (backdrop-filter: blur(8px)) {
+    .backdrop-blur-fallback {
+      background-color: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(8px);
+    }
+  }
+  
   /* Otimizações de performance para elementos comuns */
   .transform-gpu {
     transform: translateZ(0);
@@ -173,6 +214,51 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+  
+  /* Responsive text utilities */
+  .text-responsive-xs {
+    @apply text-xs sm:text-sm;
+  }
+  
+  .text-responsive-sm {
+    @apply text-sm sm:text-base;
+  }
+  
+  .text-responsive-base {
+    @apply text-base sm:text-lg;
+  }
+  
+  .text-responsive-lg {
+    @apply text-lg sm:text-xl lg:text-2xl;
+  }
+  
+  .text-responsive-xl {
+    @apply text-xl sm:text-2xl lg:text-3xl;
+  }
+  
+  /* Responsive spacing utilities */
+  .space-responsive-sm > * + * {
+    @apply mt-2 sm:mt-3;
+  }
+  
+  .space-responsive-md > * + * {
+    @apply mt-3 sm:mt-4 lg:mt-6;
+  }
+  
+  .space-responsive-lg > * + * {
+    @apply mt-4 sm:mt-6 lg:mt-8;
+  }
+  
+  /* Container queries support */
+  @container (max-width: 640px) {
+    .container-sm\:text-sm {
+      font-size: 0.875rem;
+    }
+    
+    .container-sm\:p-2 {
+      padding: 0.5rem;
     }
   }
 }
@@ -290,6 +376,73 @@
 .rbc-event {
   contain: layout;
   transform: translateZ(0);
+}
+
+/* Responsividade para o React Big Calendar */
+@media (max-width: 768px) {
+  .rbc-calendar {
+    font-size: 12px;
+  }
+  
+  .rbc-event {
+    font-size: 10px;
+    padding: 1px 2px;
+  }
+  
+  .rbc-header {
+    font-size: 12px;
+    padding: 4px 2px;
+  }
+  
+  .rbc-time-header-gutter {
+    width: 40px;
+  }
+  
+  .rbc-time-content {
+    min-height: 300px;
+  }
+  
+  .rbc-timeslot-group {
+    min-height: 30px;
+  }
+  
+  .rbc-time-slot {
+    font-size: 10px;
+  }
+  
+  .rbc-agenda-view table {
+    font-size: 12px;
+  }
+  
+  .rbc-agenda-date-cell,
+  .rbc-agenda-time-cell {
+    width: 80px;
+  }
+}
+
+@media (max-width: 480px) {
+  .rbc-calendar {
+    font-size: 11px;
+  }
+  
+  .rbc-event {
+    font-size: 9px;
+    padding: 1px;
+  }
+  
+  .rbc-header {
+    font-size: 10px;
+    padding: 2px 1px;
+  }
+  
+  .rbc-time-header-gutter {
+    width: 30px;
+  }
+  
+  .rbc-agenda-date-cell,
+  .rbc-agenda-time-cell {
+    width: 60px;
+  }
 }
 
 /* Otimizações para o mapa */

@@ -10,7 +10,7 @@ export interface Event {
   event_type: string
   start_date: string // ISO string
   end_date: string   // ISO string
-  turno?: 'MANHA' | 'TARDE' | 'NOITE' | null
+  turno?: 'MANHÃ' | 'TARDE' | 'NOITE' | null
   cidade?: string | null
   local_texto: string | null // Campo principal para localização
   location?: string | null   // Campo adicional para compatibilidade
@@ -144,7 +144,7 @@ export interface SearchFilters {
   category?: string
   event_type?: string
   status?: string
-  turno?: 'MANHA' | 'TARDE' | 'NOITE'
+  turno?: 'MANHÃ' | 'TARDE' | 'NOITE'
   cidade?: string
   responsavel?: string // ID da equipe
   date_from?: string
@@ -165,7 +165,7 @@ export interface EventFormData {
   category_id?: string
   start_date: string
   end_date: string
-  turno: 'MANHA' | 'TARDE' | 'NOITE'
+  turno: 'MANHÃ' | 'TARDE' | 'NOITE'
   cidade: string
   location?: string
   local_texto: string
@@ -247,7 +247,7 @@ export interface SystemConfig {
 
 // Tipos auxiliares
 export type EventStatus = Event['status']
-export type Turno = 'MANHA' | 'TARDE' | 'NOITE'
+export type Turno = 'MANHÃ' | 'TARDE' | 'NOITE'
 export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'SHOW_CPF' | 'EXPORT' | 'MOVE_EVENT' | 'BULK_UPDATE'
 
 // Interface para validação de CPF

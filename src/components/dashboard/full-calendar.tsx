@@ -7,6 +7,7 @@ import { ptBR } from 'date-fns/locale'
 import { Button } from "@/components/ui/button"
 import { MapPin, ChevronLeft, ChevronRight } from "lucide-react"
 import { getAllActiveEvents, type Event } from "@/lib/client-queries"
+import { useResponsive } from "@/hooks/use-responsive"
 
 // Configurar localizer com date-fns (mais leve que moment.js)
 const localizer = dateFnsLocalizer({
@@ -54,6 +55,18 @@ export function FullCalendarComponent() {
   const [loading, setLoading] = useState(true)
   const [currentView, setCurrentView] = useState<View>('week')
   const [currentDate, setCurrentDate] = useState(new Date())
+  
+  // Use responsive hook for better mobile experience
+  const { isMobile, isTablet, width } = useResponsive()
+
+  // Adjust default view based on screen size
+  useEffect(() => {
+    if (isMobile) {
+      setCurrentView('agenda')
+    } else if (isTablet) {
+      setCurrentView('week')
+    }
+  }, [isMobile, isTablet])
 
   const categoryColors = useMemo(() => ({
     'blue': '#3B82F6',
@@ -164,21 +177,24 @@ export function FullCalendarComponent() {
     }
 
     return (
-      <div className="flex items-center justify-between mb-4 p-4 bg-white rounded-lg border border-gray-100">
-        <div className="flex items-center space-x-4">
-          <h2 className="text-xl font-semibold text-gray-900">{label}</h2>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 p-3 sm:p-4 bg-white rounded-lg border border-gray-100">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-4 w-full sm:w-auto">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-900">{label}</h2>
           <div className="flex items-center space-x-1">
             <Button 
               variant="outline" 
               size="sm" 
               onClick={() => navigate('PREV')}
+              className="h-8 w-8 p-0 sm:h-auto sm:w-auto sm:px-3"
             >
               <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:ml-1 sm:inline">Anterior</span>
             </Button>
             <Button 
               variant="outline" 
               size="sm" 
               onClick={() => navigate('TODAY')}
+              className="text-xs sm:text-sm px-2 sm:px-3"
             >
               Hoje
             </Button>
@@ -186,26 +202,39 @@ export function FullCalendarComponent() {
               variant="outline" 
               size="sm" 
               onClick={() => navigate('NEXT')}
+              className="h-8 w-8 p-0 sm:h-auto sm:w-auto sm:px-3"
             >
               <ChevronRight className="h-4 w-4" />
+              <span className="hidden sm:mr-1 sm:inline">Próximo</span>
             </Button>
           </div>
         </div>
         
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 w-full sm:w-auto">
           <Button 
             variant={currentView === 'week' ? 'default' : 'outline'} 
             size="sm"
             onClick={() => changeView('week')}
+            className="flex-1 sm:flex-none text-xs sm:text-sm"
           >
-            Semana
+            <span className="hidden sm:inline">Semana</span>
+            <span className="sm:hidden">Sem</span>
           </Button>
           <Button 
             variant={currentView === 'agenda' ? 'default' : 'outline'} 
             size="sm"
             onClick={() => changeView('agenda')}
+            className="flex-1 sm:flex-none text-xs sm:text-sm"
           >
             Lista
+          </Button>
+          <Button 
+            variant={currentView === 'month' ? 'default' : 'outline'} 
+            size="sm"
+            onClick={() => changeView('month')}
+            className="flex-1 sm:flex-none text-xs sm:text-sm hidden sm:block"
+          >
+            Mês
           </Button>
         </div>
       </div>
@@ -222,18 +251,23 @@ export function FullCalendarComponent() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Calendar */}
       <div
         className="bg-white rounded-xl border border-gray-100 overflow-hidden"
-        style={{ height: '600px' }}
+        style={{ 
+          height: isMobile ? '400px' : isTablet ? '500px' : '600px'
+        }}
       >
         <Calendar
           localizer={localizer}
           events={events}
           startAccessor="start"
           endAccessor="end"
-          style={{ height: '100%', padding: '20px' }}
+          style={{ 
+            height: '100%', 
+            padding: isMobile ? '10px' : '20px' 
+          }}
           view={currentView}
           onView={setCurrentView}
           date={currentDate}
@@ -249,16 +283,19 @@ export function FullCalendarComponent() {
           }}
           min={new Date(2025, 0, 1, 9, 0, 0)} // 9:00 AM
           max={new Date(2025, 0, 1, 21, 0, 0)} // 9:00 PM
-          step={180} // 3 hours
+          step={isMobile ? 60 : 180} // 1 hour on mobile, 3 hours on desktop
           timeslots={1}
           formats={{
-            timeGutterFormat: 'HH:mm',
+            timeGutterFormat: isMobile ? 'HH' : 'HH:mm',
             eventTimeRangeFormat: ({ start, end }, culture, localizer) =>
-              localizer?.format(start, 'HH:mm', culture) + ' - ' + localizer?.format(end, 'HH:mm', culture),
-            dayFormat: 'EEE dd/MM',
-            dayHeaderFormat: 'EEEE, dd \'de\' MMMM',
+              localizer?.format(start, isMobile ? 'HH:mm' : 'HH:mm', culture) + 
+              (isMobile ? '' : ' - ' + localizer?.format(end, 'HH:mm', culture)),
+            dayFormat: isMobile ? 'dd/MM' : 'EEE dd/MM',
+            dayHeaderFormat: isMobile ? 'dd/MM' : 'EEEE, dd \'de\' MMMM',
             dayRangeHeaderFormat: ({ start, end }, culture, localizer) =>
-              localizer?.format(start, 'dd \'de\' MMMM', culture) + ' - ' + localizer?.format(end, 'dd \'de\' MMMM', culture)
+              isMobile ? 
+                localizer?.format(start, 'dd/MM', culture) + ' - ' + localizer?.format(end, 'dd/MM', culture) :
+                localizer?.format(start, 'dd \'de\' MMMM', culture) + ' - ' + localizer?.format(end, 'dd \'de\' MMMM', culture)
           }}
           culture="pt-BR"
         />

@@ -115,8 +115,8 @@ export async function GET(request: NextRequest) {
       query = query.eq("certificate_available", filters.has_certificate)
     }
 
-    // Ordenar por data
-    query = query.order("start_date", { ascending: true })
+    // Ordenar por data (mais recente primeiro quando sem filtros)
+    query = query.order("start_date", { ascending: false })
 
     console.log('API: Executing query...')
     const { data, error } = await query
@@ -130,6 +130,12 @@ export async function GET(request: NextRequest) {
     }
 
     console.log('API: Query successful. Results:', data?.length || 0)
+    console.log('API: Sample result with category:', data?.[0] ? {
+      id: data[0].id,
+      title: data[0].title,
+      category_id: data[0].category_id,
+      category: data[0].category
+    } : 'No results')
 
     return NextResponse.json({
       success: true,

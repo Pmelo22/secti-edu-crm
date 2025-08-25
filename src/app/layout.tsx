@@ -60,12 +60,12 @@ export default function RootLayout({
           {/* Navegação principal */}
           <MainNavigation />
           
-          {/* Conteúdo principal */}
-          <main className="flex-1 bg-background">
+          {/* Conteúdo principal com padding bottom para navegação mobile */}
+          <main className="flex-1 bg-background pb-20 md:pb-0">
             {children}
           </main>
           
-          {/* Navegação mobile (bottom) */}
+          {/* Navegação mobile (bottom) - fixa */}
           <MobileNavigation />
         </div>
         

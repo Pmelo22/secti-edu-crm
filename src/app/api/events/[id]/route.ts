@@ -86,6 +86,9 @@ export async function PUT(
     const { id } = await params
     const body = await request.json()
 
+    console.log('PUT /api/events/[id] - ID:', id)
+    console.log('PUT /api/events/[id] - Body:', JSON.stringify(body, null, 2))
+
     if (!id) {
       return NextResponse.json(
         { success: false, error: "ID do evento é obrigatório" },
@@ -94,6 +97,20 @@ export async function PUT(
     }
 
     // Validar dados de entrada
+    try {
+      const validatedData = eventSchema.parse(body)
+      console.log('Dados validados com sucesso:', JSON.stringify(validatedData, null, 2))
+    } catch (validationError) {
+      console.error('Erro de validação:', validationError)
+      if (validationError instanceof z.ZodError) {
+        return NextResponse.json(
+          { success: false, error: "Dados inválidos", details: validationError.errors },
+          { status: 400 }
+        )
+      }
+      throw validationError
+    }
+
     const validatedData = eventSchema.parse(body)
 
     const supabase = await createClient()
@@ -104,6 +121,11 @@ export async function PUT(
       .select("*")
       .eq("id", id)
       .single()
+
+    console.log('Evento atual encontrado:', currentEvent ? 'Sim' : 'Não')
+    if (fetchError) {
+      console.error('Erro ao buscar evento atual:', fetchError)
+    }
 
     if (fetchError) {
       if (fetchError.code === 'PGRST116') {
@@ -122,16 +144,28 @@ export async function PUT(
 
     // Verificar conflitos de horário/local (excluindo o próprio evento)
     if (!validatedData.is_online && validatedData.local_texto) {
+      console.log('Verificando conflitos para evento ID:', id)
+      console.log('Dados para verificação:', {
+        cidade: validatedData.cidade,
+        local_texto: validatedData.local_texto,
+        start_date: validatedData.start_date,
+        end_date: validatedData.end_date
+      })
+
       const { data: conflicts } = await supabase
         .from("events")
-        .select("id, title")
+        .select("id, title, start_date, end_date")
         .eq("cidade", validatedData.cidade)
         .eq("local_texto", validatedData.local_texto)
-        .or(`start_date.lte.${validatedData.end_date},end_date.gte.${validatedData.start_date}`)
+        .gte("end_date", validatedData.start_date)
+        .lte("start_date", validatedData.end_date)
         .neq("status", "CANCELADO")
         .neq("id", id) // Excluir o próprio evento
 
+      console.log('Conflitos encontrados:', conflicts)
+
       if (conflicts && conflicts.length > 0) {
+        console.log('Retornando erro de conflito para:', conflicts[0].title)
         return NextResponse.json(
           { 
             success: false, 
@@ -154,7 +188,6 @@ export async function PUT(
       end_date: validatedData.end_date,
       turno: validatedData.turno,
       cidade: validatedData.cidade,
-      location: validatedData.location || null,
       local_texto: validatedData.local_texto,
       is_online: validatedData.is_online,
       online_link: validatedData.online_link || null,
@@ -168,6 +201,8 @@ export async function PUT(
       updated_at: new Date().toISOString()
     }
 
+    console.log('Dados preparados para atualização:', JSON.stringify(updatedData, null, 2))
+
     // Atualizar evento
     const { data: updatedEvent, error: updateError } = await supabase
       .from("events")
@@ -176,10 +211,16 @@ export async function PUT(
       .select()
       .single()
 
+    console.log('Resultado da atualização:', {
+      success: !updateError,
+      error: updateError,
+      data: updatedEvent
+    })
+
     if (updateError) {
       console.error("Erro ao atualizar evento:", updateError)
       return NextResponse.json(
-        { success: false, error: "Erro ao atualizar evento" },
+        { success: false, error: "Erro ao atualizar evento", details: updateError },
         { status: 500 }
       )
     }

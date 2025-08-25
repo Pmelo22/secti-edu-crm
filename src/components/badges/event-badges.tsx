@@ -72,13 +72,13 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
 
 // Badge para turno
 interface TurnoBadgeProps {
-  turno: 'MANHA' | 'TARDE' | 'NOITE'
+  turno: 'MANHÃ' | 'TARDE' | 'NOITE'
   className?: string
 }
 
 export function TurnoBadge({ turno, className }: TurnoBadgeProps) {
   const turnoConfig = {
-    MANHA: {
+    MANHÃ: {
       label: 'Manhã',
       color: 'bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-200',
       icon: '🌅'

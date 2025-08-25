@@ -46,7 +46,6 @@ export default function EventoDetalhesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [isUpdating, setIsUpdating] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
@@ -81,76 +80,6 @@ export default function EventoDetalhesPage() {
       setError(error instanceof Error ? error.message : 'Erro desconhecido')
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleUpdateEvent = async (data: any) => {
-    if (!event) return
-
-    try {
-      setIsUpdating(true)
-      
-      // Mapear campos do formulário para o schema da API
-      const eventData = {
-        title: data.title,
-        nome_popular: data.nome_popular || null,
-        description: data.description || null,
-        event_type: event.event_type || 'CAPACITACAO',
-        start_date: data.start_date,
-        end_date: data.end_date,
-        turno: data.turno || 'MANHA',
-        cidade: data.cidade || 'São Luís',
-        local_texto: event.local_texto || 'Local a definir',
-        location: data.cidade || event.local_texto,
-        is_online: event.is_online || false,
-        online_link: event.online_link || null,
-        max_participants: data.capacidade_maxima || event.max_participants || 50,
-        price: event.price || 0,
-        status: data.status || 'PENDENTE',
-        instructor_name: event.instructor_name || null,
-        instructor_email: event.instructor_email || null,
-        certificate_available: event.certificate_available || false,
-        notas: data.publico_alvo || event.notas || null
-      }
-
-      console.log('Updating event with data:', eventData)
-
-      const response = await fetch(`/api/events/${event.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(eventData),
-      })
-
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Erro ao atualizar evento')
-      }
-
-      const result = await response.json()
-      
-      if (result.success) {
-        toast({
-          title: "Evento atualizado com sucesso!",
-          description: `O evento "${data.title}" foi atualizado.`
-        })
-        
-        // Recarregar evento
-        fetchEvent(event.id)
-        setIsEditModalOpen(false)
-      } else {
-        throw new Error(result.error || 'Erro ao atualizar evento')
-      }
-    } catch (error) {
-      console.error('Erro ao atualizar evento:', error)
-      toast({
-        variant: "destructive",
-        title: "Erro ao atualizar evento",
-        description: error instanceof Error ? error.message : "Erro desconhecido"
-      })
-    } finally {
-      setIsUpdating(false)
     }
   }
 
@@ -199,7 +128,7 @@ export default function EventoDetalhesPage() {
   const formatTurno = (turno: string) => {
     switch (turno) {
       case 'MATUTINO':
-      case 'MANHA':
+      case 'MANHÃ':
         return 'Manhã (06:00 - 12:00)'
       case 'VESPERTINO':
       case 'TARDE':
@@ -274,7 +203,7 @@ export default function EventoDetalhesPage() {
           <Button
             variant="outline"
             onClick={() => setIsEditModalOpen(true)}
-            disabled={isUpdating || isDeleting}
+            disabled={isDeleting}
           >
             <Edit className="h-4 w-4 mr-2" />
             Editar
@@ -282,7 +211,7 @@ export default function EventoDetalhesPage() {
           <Button
             variant="destructive"
             onClick={handleDeleteEvent}
-            disabled={isUpdating || isDeleting}
+            disabled={isDeleting}
           >
             {isDeleting ? (
               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
@@ -654,8 +583,10 @@ export default function EventoDetalhesPage() {
         open={isEditModalOpen}
         onOpenChange={setIsEditModalOpen}
         event={event}
-        onSubmit={handleUpdateEvent}
-        isLoading={isUpdating}
+        onSuccess={() => {
+          setIsEditModalOpen(false)
+          fetchEvent(event.id)
+        }}
       />
     </div>
   )
