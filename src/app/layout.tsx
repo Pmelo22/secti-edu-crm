@@ -5,24 +5,31 @@ import './globals.css'
 import { Toaster } from "@/components/ui/toaster"
 import { MainNavigation, MobileNavigation } from "@/components/navigation/main-navigation"
 
-export const metadata: Metadata = {
-  title: 'SECTI Eventos - Sistema de Gerenciamento de Eventos Educacionais',
-  description: 'Sistema completo para gestão de eventos educacionais da SECTI',
-  icons: {
-    icon: '/logo.png',
-    shortcut: '/logo.png',
-    apple: '/logo.png',
-  },
-  // Otimizações SEO e performance
-  keywords: ['SECTI', 'eventos', 'educação', 'São Luís', 'Maranhão'],
-  authors: [{ name: 'SECTI' }],
-  themeColor: '#3b82f6',
+export function generateMetadata(): Metadata {
+  return {
+    title: 'SECTI Eventos - Sistema de Gerenciamento de Eventos Educacionais',
+    description: 'Sistema completo para gestão de eventos educacionais da SECTI',
+    icons: {
+      icon: '/logo.png',
+      shortcut: '/logo.png',
+      apple: '/logo.png',
+    },
+    // Otimizações SEO e performance
+    keywords: ['SECTI', 'eventos', 'educação', 'São Luís', 'Maranhão'],
+    authors: [{ name: 'SECTI' }],
+    themeColor: [
+      { media: '(prefers-color-scheme: light)', color: '#3b82f6' },
+      { media: '(prefers-color-scheme: dark)', color: '#1e40af' }
+    ],
+  }
 }
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 5,
+export function generateViewport(): Viewport {
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 5,
+  }
 }
 
 export default function RootLayout({

@@ -57,8 +57,8 @@ const mockEvents: Event[] = [
     created_at: "2025-08-10T10:00:00",
     category: {
       id: "1",
-      nome: "Programação",
-      cor: "#3B82F6"
+      nome: "Oficina de Informática Básica",
+      cor: "#F59E0B"
     }
   },
   {
@@ -84,8 +84,8 @@ const mockEvents: Event[] = [
     created_at: "2025-08-15T14:00:00",
     category: {
       id: "2",
-      nome: "Robótica",
-      cor: "#10B981"
+      nome: "Oficina de Robótica (Básica e/ou Avançada)",
+      cor: "#3B82F6"
     }
   },
   {
@@ -111,7 +111,7 @@ const mockEvents: Event[] = [
     created_at: "2025-08-12T09:00:00",
     category: {
       id: "3",
-      nome: "Design",
+      nome: "Oficina de Canva",
       cor: "#8B5CF6"
     }
   },
@@ -165,8 +165,8 @@ const mockEvents: Event[] = [
     created_at: "2025-08-19T14:00:00",
     category: {
       id: "5",
-      nome: "Eletrônica",
-      cor: "#EF4444"
+      nome: "Oficina de Informática Básica",
+      cor: "#10B981"
     }
   },
   {
@@ -192,8 +192,8 @@ const mockEvents: Event[] = [
     created_at: "2025-08-16T10:00:00",
     category: {
       id: "6",
-      nome: "IA & Machine Learning",
-      cor: "#6366F1"
+      nome: "Robótica Maker",
+      cor: "#6B7280"
     }
   }
 ]
