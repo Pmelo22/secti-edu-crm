@@ -195,8 +195,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log('API: Event created successfully:', eventCreated)
-
     return NextResponse.json({
       success: true,
       data: eventCreated,

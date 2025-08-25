@@ -219,6 +219,23 @@ export function sanitizeInput(input: string): string {
   return input.trim().replace(/\s+/g, ' ')
 }
 
+// Função para validar string de data
+export function isValidDateString(dateString: string): boolean {
+  if (!dateString) return false
+  
+  // Tenta parsear a data
+  const date = new Date(dateString)
+  
+  // Verifica se a data é válida
+  return !isNaN(date.getTime())
+}
+
+// Função para normalizar string de data
+export function normalizeDateString(dateString: string): string {
+  const date = new Date(dateString)
+  return date.toISOString()
+}
+
 // Função para validar formato de telefone brasileiro
 export function validateBrazilianPhone(phone: string): boolean {
   const digitsOnly = phone.replace(/\D/g, '')
