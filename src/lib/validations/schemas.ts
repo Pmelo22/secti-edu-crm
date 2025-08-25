@@ -104,10 +104,16 @@ export const eventSchema = z.object({
   title: z.string().min(1, "Título é obrigatório").max(200, "Título muito longo"),
   nome_popular: z.string().max(100, "Nome popular muito longo").optional(),
   description: z.string().max(2000, "Descrição muito longa").optional(),
-  event_type: z.enum(['workshop', 'seminar', 'course', 'conference', 'webinar', 'training']),
+  event_type: z.string().transform((val) => val.toUpperCase()).refine((val) => ['CAPACITACAO', 'WORKSHOP', 'PALESTRA', 'CURSO', 'SEMINARIO', 'WEBINAR', 'TREINAMENTO'].includes(val), {
+    message: "Tipo de evento inválido"
+  }).default('CAPACITACAO'),
   category_id: z.string().uuid().optional().nullable(),
-  start_date: z.string().datetime(),
-  end_date: z.string().datetime(),
+  start_date: z.string()
+    .refine(isValidDateString, "Formato de data inválido")
+    .transform(normalizeDateString),
+  end_date: z.string()
+    .refine(isValidDateString, "Formato de data inválido")
+    .transform(normalizeDateString),
   turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
   cidade: z.string().min(1, "Cidade é obrigatória").max(100, "Nome da cidade muito longo").optional(),
   location: z.string().max(200, "Localização muito longa").optional().nullable(),
@@ -211,6 +217,23 @@ export function validateEventScheduleConflict(
 // Função para sanitizar dados de entrada
 export function sanitizeInput(input: string): string {
   return input.trim().replace(/\s+/g, ' ')
+}
+
+// Função para validar string de data
+export function isValidDateString(dateString: string): boolean {
+  if (!dateString) return false
+  
+  // Tenta parsear a data
+  const date = new Date(dateString)
+  
+  // Verifica se a data é válida
+  return !isNaN(date.getTime())
+}
+
+// Função para normalizar string de data
+export function normalizeDateString(dateString: string): string {
+  const date = new Date(dateString)
+  return date.toISOString()
 }
 
 // Função para validar formato de telefone brasileiro

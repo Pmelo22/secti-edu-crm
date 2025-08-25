@@ -1,16 +1,15 @@
 "use client"
 
-import { motion } from "framer-motion"
 import { MapPin } from "lucide-react"
 import { Card } from "@/components/ui/card"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useEventsCache } from "@/hooks/use-events-cache"
-import { type Event } from "@/lib/client-queries"
+import { type Event } from "@/lib/types/events"
 
 // Coordenadas reais de São Luís, MA
 const SAO_LUIS_CENTER = [-44.3068, -2.5307]
 
-// Mapeamento de locais para coordenadas reais
+// Mapeamento de locais para coordenadas reais (memoizado)
 const LOCATION_COORDINATES: { [key: string]: [number, number] } = {
   "UFMA": [-44.3091, -2.5566], // UFMA Campus Bacanga
   "IFMA": [-44.2619, -2.5440], // IFMA Monte Castelo
@@ -23,9 +22,22 @@ const LOCATION_COORDINATES: { [key: string]: [number, number] } = {
   "Centro": [-44.3068, -2.5307], // Centro de São Luís
 }
 
-// Função para obter coordenadas de um evento
-function getEventCoordinates(event: Event): [number, number] {
-  const location = event.location?.toLowerCase() || ""
+// Função para obter coordenadas de um evento (memoizada)
+const getEventCoordinates = (
+  event: {
+    latitude?: number | null
+    longitude?: number | null
+    local_texto?: string
+    [key: string]: any
+  }
+): [number, number] | null => {
+  // Primeiro, tenta usar as coordenadas do banco de dados
+  if (event.latitude != null && event.longitude != null) {
+    return [event.longitude, event.latitude] // MapLibre usa [lng, lat]
+  }
+  
+  // Fallback: busca por palavras-chave no local_texto
+  const location = event.local_texto?.toLowerCase() || ""
   
   for (const [key, coords] of Object.entries(LOCATION_COORDINATES)) {
     if (location.includes(key.toLowerCase())) {
@@ -33,9 +45,8 @@ function getEventCoordinates(event: Event): [number, number] {
     }
   }
   
-  // Coordenadas padrão (centro de São Luís) com pequeno offset aleatório
-  const offset = Math.random() * 0.01 - 0.005
-  return [SAO_LUIS_CENTER[0] + offset, SAO_LUIS_CENTER[1] + offset]
+  // Se não encontrar coordenadas específicas, não exibe no mapa
+  return null
 }
 
 declare global {
@@ -47,94 +58,101 @@ declare global {
 export function RealMap() {
   const mapContainer = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
+  const markersRef = useRef<any[]>([])
   const { events, loading } = useEventsCache()
   const [mapLibreLoaded, setMapLibreLoaded] = useState(false)
+  const [mapError, setMapError] = useState(false)
 
-  // Carrega MapLibre GL dinamicamente
+  // Memoizar eventos válidos para evitar recalcular
+  const validEvents = useMemo(() => {
+    return events.filter(event => getEventCoordinates(event) !== null)
+  }, [events])
+
+  // Carrega MapLibre GL com timeout e error handling
   useEffect(() => {
+    if (window.maplibregl) {
+      setMapLibreLoaded(true)
+      return
+    }
+
     const loadMapLibre = async () => {
       try {
-        // Carrega via CDN
         const script = document.createElement('script')
         script.src = 'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js'
+        script.async = true
+        
+        const timeoutId = setTimeout(() => {
+          setMapError(true)
+          console.error('Timeout ao carregar MapLibre GL')
+        }, 10000) // 10 segundos timeout
+        
         script.onload = () => {
+          clearTimeout(timeoutId)
           const link = document.createElement('link')
           link.rel = 'stylesheet'
           link.href = 'https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css'
           document.head.appendChild(link)
           setMapLibreLoaded(true)
         }
+        
+        script.onerror = () => {
+          clearTimeout(timeoutId)
+          setMapError(true)
+          console.error('Erro ao carregar MapLibre GL')
+        }
+        
         document.head.appendChild(script)
       } catch (error) {
         console.error('Erro ao carregar MapLibre:', error)
-        setMapLibreLoaded(false)
+        setMapError(true)
       }
     }
     
-    if (!window.maplibregl) {
-      loadMapLibre()
-    } else {
-      setMapLibreLoaded(true)
-    }
+    loadMapLibre()
   }, [])
 
-  // Inicializa o mapa
-  useEffect(() => {
-    if (!mapLibreLoaded || !mapContainer.current || map.current || loading) return
-
-    const maplibregl = window.maplibregl
-
-    map.current = new maplibregl.Map({
-      container: mapContainer.current,
-      style: {
-        "version": 8,
-        "sources": {
-          "osm": {
-            "type": "raster",
-            "tiles": [
-              "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-              "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-              "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            ],
-            "tileSize": 256,
-            "attribution": "© OpenStreetMap contributors"
-          }
-        },
-        "layers": [
-          {
-            "id": "osm",
-            "type": "raster",
-            "source": "osm"
-          }
-        ]
-      },
-      center: SAO_LUIS_CENTER,
-      zoom: 12,
-      attributionControl: true
-    })
-
-    map.current.addControl(new maplibregl.NavigationControl(), 'top-right')
-
-    map.current.on('load', () => {
-      addEventMarkers()
-    })
-
-    return () => {
-      if (map.current) {
-        map.current.remove()
+  // Limpar markers antigos
+  const clearMarkers = useCallback(() => {
+    markersRef.current.forEach(marker => {
+      if (marker && marker.remove) {
+        marker.remove()
       }
-    }
-  }, [mapLibreLoaded, loading, events])
+    })
+    markersRef.current = []
+  }, [])
 
-  const addEventMarkers = () => {
-    if (!map.current) return
+  // Criar marker otimizado
+  const createMarker = useCallback((coordinates: [number, number], content: string, popup: string) => {
+    if (!window.maplibregl || !map.current) return null
 
-    const maplibregl = window.maplibregl
+    const element = document.createElement('div')
+    element.innerHTML = content
+    
+    const marker = new window.maplibregl.Marker({ element })
+      .setLngLat(coordinates)
+      .setPopup(
+        new window.maplibregl.Popup({ 
+          offset: 25,
+          maxWidth: '400px',
+          closeButton: true,
+          closeOnClick: false 
+        }).setHTML(popup)
+      )
+      .addTo(map.current)
+    
+    return marker
+  }, [])
+
+  // Adicionar markers dos eventos (otimizado)
+  const addEventMarkers = useCallback(() => {
+    if (!map.current || !window.maplibregl) return
+
+    clearMarkers()
 
     // SEDE PRINCIPAL SECTI
-    const sectiSedeElement = document.createElement('div')
-    sectiSedeElement.innerHTML = `
-      <div class="relative">
+    const sectiMarker = createMarker(
+      [-44.26945175767193, -2.4940788352699204],
+      `<div class="relative">
         <div class="w-14 h-14 bg-gradient-to-br from-red-600 to-red-800 rounded-full shadow-xl border-4 border-white flex items-center justify-center transform hover:scale-110 transition-transform cursor-pointer">
           <svg class="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 20 20">
             <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
@@ -143,29 +161,18 @@ export function RealMap() {
         <div class="absolute -top-1 -right-1 w-5 h-5 bg-yellow-400 rounded-full border-2 border-white animate-pulse flex items-center justify-center">
           <span class="text-xs font-bold text-red-800">S</span>
         </div>
-        <div class="absolute top-0 left-0 w-14 h-14 bg-red-600 rounded-full opacity-30 animate-ping"></div>
-      </div>
-    `
-    
-    const sectiSedeMarker = new maplibregl.Marker({
-      element: sectiSedeElement
-    })
-      .setLngLat([-44.26945175767193, -2.4940788352699204])
-      .setPopup(
-        new maplibregl.Popup({ offset: 30, maxWidth: '250px' })
-          .setHTML(`
-            <div class="p-3">
-              <h3 class="font-semibold text-red-800 mb-2">SECTI - Sede Principal</h3>
-              <p class="text-sm text-gray-600">Av. dos Franceses, Centro<br>São Luís - MA</p>
-            </div>
-          `)
-      )
-      .addTo(map.current)
+      </div>`,
+      `<div class="p-3">
+        <h3 class="font-semibold text-red-800 mb-2">SECTI - Sede Principal</h3>
+        <p class="text-sm text-gray-600">Av. dos Franceses, Centro<br>São Luís - MA</p>
+      </div>`
+    )
+    if (sectiMarker) markersRef.current.push(sectiMarker)
 
     // LOCOMOTIVA HUB
-    const locomotivaElement = document.createElement('div')
-    locomotivaElement.innerHTML = `
-      <div class="relative">
+    const locomotivaMarker = createMarker(
+      [-44.300075131943785, -2.5245462971555543],
+      `<div class="relative">
         <div class="w-12 h-12 bg-gradient-to-br from-purple-600 to-purple-800 rounded-full shadow-xl border-4 border-white flex items-center justify-center transform hover:scale-110 transition-transform cursor-pointer">
           <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/>
@@ -174,116 +181,149 @@ export function RealMap() {
         <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse flex items-center justify-center">
           <span class="text-xs font-bold text-purple-800">H</span>
         </div>
-        <div class="absolute top-0 left-0 w-12 h-12 bg-purple-600 rounded-full opacity-20 animate-ping"></div>
-      </div>
-    `
-    
-    const locomotivaMarker = new maplibregl.Marker({
-      element: locomotivaElement
-    })
-      .setLngLat([-44.300075131943785, -2.5245462971555543])
-      .setPopup(
-        new maplibregl.Popup({ offset: 30, maxWidth: '250px' })
-          .setHTML(`
-            <div class="p-3">
-              <h3 class="font-semibold text-purple-800 mb-2">Locomotiva Hub</h3>
-              <p class="text-sm text-gray-600">Centro<br>São Luís - MA</p>
-            </div>
-          `)
-      )
-      .addTo(map.current)
+      </div>`,
+      `<div class="p-3">
+        <h3 class="font-semibold text-purple-800 mb-2">Locomotiva Hub</h3>
+        <p class="text-sm text-gray-600">Centro<br>São Luís - MA</p>
+      </div>`
+    )
+    if (locomotivaMarker) markersRef.current.push(locomotivaMarker)
 
-    // Markers dos eventos - apenas se houver coordenadas no banco
-    events.forEach((event) => {
-      // Só adiciona no mapa se o evento tiver coordenadas específicas
-      // Futuramente isso virá do formulário de cadastro
-      const coordinates = getEventCoordinates(event)
-      const eventDate = new Date(event.start_date)
+    // Markers dos eventos (processamento em lotes para performance)
+    const batchSize = 10
+    const processBatch = (startIndex: number) => {
+      const endIndex = Math.min(startIndex + batchSize, validEvents.length)
       
-      const categoryColors: { [key: string]: string } = {
-        'blue': '#3b82f6',
-        'green': '#10b981',
-        'purple': '#8b5cf6',
-        'orange': '#f97316',
-        'red': '#ef4444',
-        'yellow': '#eab308',
-        'pink': '#ec4899',
-        'indigo': '#6366f1',
-      }
+      for (let i = startIndex; i < endIndex; i++) {
+        const event = validEvents[i]
+        const coordinates = getEventCoordinates(event)
+        if (!coordinates) continue
+        
+        const eventDate = new Date(event.start_date)
+        const categoryColors: { [key: string]: string } = {
+          'blue': '#3b82f6', 'green': '#10b981', 'purple': '#8b5cf6',
+          'orange': '#f97316', 'red': '#ef4444', 'yellow': '#eab308',
+          'pink': '#ec4899', 'indigo': '#6366f1', '#3B82F6': '#3b82f6',
+          '#10B981': '#10b981', '#8B5CF6': '#8b5cf6', '#F59E0B': '#f97316',
+          '#EF4444': '#ef4444', '#EAB308': '#eab308', '#EC4899': '#ec4899',
+          '#6366F1': '#6366f1',
+        }
 
-      const color = categoryColors[event.event_categories?.color || 'blue'] || '#3b82f6'
-
-      // Elemento customizado para evento
-      const eventElement = document.createElement('div')
-      eventElement.innerHTML = `
-        <div class="relative">
-          <div class="w-10 h-10 rounded-full shadow-lg border-3 border-white flex items-center justify-center transform hover:scale-110 transition-transform cursor-pointer" style="background-color: ${color}">
-            <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
-            </svg>
-          </div>
-          ${event.current_participants && event.current_participants > 0 ? `
-            <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
-              ${event.current_participants}
+        const color = categoryColors[event.category?.cor || '#3b82f6'] || '#3b82f6'
+        
+        const eventMarker = createMarker(
+          coordinates,
+          `<div class="relative">
+            <div class="w-10 h-10 rounded-full shadow-lg border-3 border-white flex items-center justify-center transform hover:scale-110 transition-transform cursor-pointer" style="background-color: ${color}">
+              <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
+              </svg>
             </div>
-          ` : ''}
-        </div>
-      `
-
-      const marker = new maplibregl.Marker({
-        element: eventElement
-      })
-        .setLngLat(coordinates)
-        .setPopup(
-          new maplibregl.Popup({ offset: 25 })
-            .setHTML(`
-              <div class="p-4 max-w-sm">
-                <div class="flex items-start justify-between mb-2">
-                  <h3 class="font-semibold text-gray-900 leading-tight">${event.title}</h3>
-                  <div class="w-3 h-3 rounded-full ml-2 mt-1" style="background-color: ${color}"></div>
-                </div>
-                
-                <p class="text-gray-600 text-sm mb-3">
-                  📍 ${event.location}
-                </p>
-                
-                ${event.description ? `
-                  <p class="text-gray-500 text-sm mb-3 italic">
-                    ${event.description}
-                  </p>
-                ` : ''}
-                
-                <div class="space-y-2 text-sm">
-                  ${event.current_participants ? `
-                    <div class="flex items-center space-x-2 text-gray-600">
-                      <span>👥 ${event.current_participants} participantes</span>
-                    </div>
-                  ` : ''}
-                  
-                  <div class="flex items-center space-x-2 text-gray-600">
-                    <span>📅 ${eventDate.toLocaleDateString('pt-BR')}</span>
-                  </div>
-                  
-                  <div class="flex items-center space-x-2 text-gray-600">
-                    <span>⏰ ${eventDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
-                  </div>
-                  
-                  ${event.event_categories?.name ? `
-                    <div class="inline-block bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs">
-                      ${event.event_categories.name}
-                    </div>
-                  ` : ''}
-                  
-                  <div class="mt-3 pt-2 border-t border-gray-200">
-                    <p class="text-xs text-blue-600 font-medium">🗓️ Evento futuro • Cadastrado via formulário</p>
-                  </div>
-                </div>
+            ${event.current_participants && event.current_participants > 0 ? `
+              <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
+                ${event.current_participants}
               </div>
-            `)
+            ` : ''}
+          </div>`,
+          `<div class="p-4 max-w-sm">
+            <div class="flex items-start justify-between mb-2">
+              <h3 class="font-semibold text-gray-900 leading-tight">${event.title}</h3>
+              <div class="w-3 h-3 rounded-full ml-2 mt-1" style="background-color: ${color}"></div>
+            </div>
+            ${event.nome_popular ? `<p class="text-gray-500 text-sm mb-2 italic">${event.nome_popular}</p>` : ''}
+            <p class="text-gray-600 text-sm mb-3">📍 ${event.local_texto}</p>
+            ${event.description ? `<p class="text-gray-500 text-sm mb-3">${event.description}</p>` : ''}
+            <div class="space-y-2 text-sm">
+              ${event.current_participants ? `<div class="flex items-center space-x-2 text-gray-600"><span>👥 ${event.current_participants}/${event.max_participants || '∞'} participantes</span></div>` : ''}
+              <div class="flex items-center space-x-2 text-gray-600"><span>📅 ${eventDate.toLocaleDateString('pt-BR')}</span></div>
+              <div class="flex items-center space-x-2 text-gray-600"><span>⏰ ${eventDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
+              ${event.turno ? `<div class="flex items-center space-x-2 text-gray-600"><span>🌅 ${event.turno}</span></div>` : ''}
+              ${event.category?.nome ? `<div class="inline-block text-white px-2 py-1 rounded text-xs" style="background-color: ${color}">${event.category.nome}</div>` : ''}
+              ${event.status ? `<div class="inline-block ${event.status === 'CONFIRMADO' ? 'bg-green-100 text-green-800' : event.status === 'PENDENTE' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'} px-2 py-1 rounded text-xs ml-2">${event.status}</div>` : ''}
+              ${event.instructor_name ? `<div class="flex items-center space-x-2 text-gray-600"><span>👨‍🏫 ${event.instructor_name}</span></div>` : ''}
+            </div>
+          </div>`
         )
-        .addTo(map.current)
-    })
-  }
+        
+        if (eventMarker) markersRef.current.push(eventMarker)
+      }
+      
+      // Processa próximo lote
+      if (endIndex < validEvents.length) {
+        setTimeout(() => processBatch(endIndex), 16) // ~60fps
+      }
+    }
+    
+    // Inicia processamento em lotes
+    if (validEvents.length > 0) {
+      processBatch(0)
+    }
+  }, [validEvents, createMarker, clearMarkers])
+
+  // Inicializa o mapa
+  useEffect(() => {
+    if (!mapLibreLoaded || !mapContainer.current || map.current || loading || mapError) return
+
+    try {
+      const maplibregl = window.maplibregl
+
+      map.current = new maplibregl.Map({
+        container: mapContainer.current,
+        style: {
+          "version": 8,
+          "sources": {
+            "osm": {
+              "type": "raster",
+              "tiles": [
+                "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                "https://c.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              ],
+              "tileSize": 256,
+              "attribution": "© OpenStreetMap contributors"
+            }
+          },
+          "layers": [
+            {
+              "id": "osm",
+              "type": "raster",
+              "source": "osm"
+            }
+          ]
+        },
+        center: SAO_LUIS_CENTER,
+        zoom: 12,
+        attributionControl: true
+      })
+
+      map.current.addControl(new maplibregl.NavigationControl(), 'top-right')
+
+      map.current.on('load', addEventMarkers)
+      map.current.on('error', (e: any) => {
+        console.error('Erro no mapa:', e)
+        setMapError(true)
+      })
+
+    } catch (error) {
+      console.error('Erro ao inicializar mapa:', error)
+      setMapError(true)
+    }
+
+    return () => {
+      clearMarkers()
+      if (map.current) {
+        map.current.remove()
+        map.current = null
+      }
+    }
+  }, [mapLibreLoaded, loading, mapError, addEventMarkers, clearMarkers])
+
+  // Atualiza markers quando eventos mudam
+  useEffect(() => {
+    if (map.current && mapLibreLoaded && !loading) {
+      addEventMarkers()
+    }
+  }, [validEvents, addEventMarkers, mapLibreLoaded, loading])
 
   if (loading) {
     return (
@@ -293,6 +333,22 @@ export function RealMap() {
             <div className="text-gray-500 flex items-center space-x-2">
               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
               <span>Carregando mapa de eventos...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (mapError) {
+    return (
+      <div className="relative">
+        <div className="relative h-96 w-full bg-gradient-to-br from-red-100 via-red-50 to-orange-50 rounded-2xl overflow-hidden border-2 border-red-200">
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="text-center">
+              <MapPin className="h-8 w-8 text-red-400 mx-auto mb-2" />
+              <div className="text-red-600 font-medium">Erro ao carregar mapa</div>
+              <div className="text-xs text-red-400 mt-1">Verifique sua conexão com a internet</div>
             </div>
           </div>
         </div>
@@ -327,9 +383,6 @@ export function RealMap() {
           border: none !important;
           max-width: 400px !important;
         }
-        .maplibregl-popup-tip {
-          border-top-color: rgb(239 68 68) !important;
-        }
         .maplibregl-popup-close-button {
           right: 8px !important;
           top: 8px !important;
@@ -349,7 +402,7 @@ export function RealMap() {
         }
       `}</style>
 
-      {/* Container do Mapa Real - Aumentado */}
+      {/* Container do Mapa Real */}
       <div className="relative h-[600px] w-full rounded-2xl overflow-hidden border-2 border-gray-100 shadow-lg">
         <div ref={mapContainer} className="w-full h-full" />
         
@@ -369,6 +422,9 @@ export function RealMap() {
                 <div className="w-4 h-4 bg-blue-500 rounded-full border border-white"></div>
                 <span className="text-gray-700">Eventos</span>
               </div>
+              <div className="text-xs text-gray-500 mt-2">
+                {validEvents.length} eventos exibidos
+              </div>
             </div>
           </Card>
         </div>
@@ -376,3 +432,6 @@ export function RealMap() {
     </div>
   )
 }
+
+// Export default para lazy loading
+export default RealMap

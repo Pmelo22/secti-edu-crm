@@ -3,11 +3,15 @@ import { createClient } from "@/lib/supabase/client"
 export interface Event {
   id: string
   title: string
+  nome_popular?: string | null
   description: string | null
   event_type: string
   start_date: string
   end_date: string
-  location: string | null
+  turno: "MANHA" | "TARDE" | "NOITE" | null | undefined
+  cidade: string
+  local_texto: string
+  location?: string | null
   is_online: boolean
   online_link: string | null
   max_participants: number | null
@@ -18,11 +22,14 @@ export interface Event {
   instructor_email: string | null
   certificate_available: boolean
   created_at: string
-  event_categories: {
+  category?: {
     id: string
-    name: string
-    color: string
+    nome: string
+    cor: string
+    icone?: string
   } | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 // Mock data para fallback
@@ -34,21 +41,24 @@ const mockEvents: Event[] = [
     event_type: "workshop",
     start_date: "2025-08-20T14:00:00",
     end_date: "2025-08-20T17:00:00",
+    turno: "TARDE",
+    cidade: "São Luís",
+    local_texto: "UFMA - Campus Bacanga",
     location: "UFMA - Campus Bacanga",
     is_online: false,
     online_link: null,
     max_participants: 30,
     current_participants: 18,
     price: 200,
-    status: "published",
+    status: "CONFIRMADO",
     instructor_name: "João Santos",
     instructor_email: "joao@exemplo.com",
     certificate_available: true,
     created_at: "2025-08-10T10:00:00",
-    event_categories: {
+    category: {
       id: "1",
-      name: "Programação",
-      color: "blue"
+      nome: "Programação",
+      cor: "#3B82F6"
     }
   },
   {
@@ -58,21 +68,24 @@ const mockEvents: Event[] = [
     event_type: "workshop",
     start_date: "2025-08-21T08:00:00",
     end_date: "2025-08-21T12:00:00",
+    turno: "MANHA",
+    cidade: "São Luís",
+    local_texto: "IFMA - Monte Castelo",
     location: "IFMA - Monte Castelo",
     is_online: false,
     online_link: null,
     max_participants: 20,
     current_participants: 15,
     price: 150,
-    status: "published",
+    status: "CONFIRMADO",
     instructor_name: "Pedro Oliveira",
     instructor_email: "pedro@exemplo.com",
     certificate_available: true,
     created_at: "2025-08-15T14:00:00",
-    event_categories: {
+    category: {
       id: "2",
-      name: "Robótica",
-      color: "green"
+      nome: "Robótica",
+      cor: "#10B981"
     }
   },
   {
@@ -82,21 +95,24 @@ const mockEvents: Event[] = [
     event_type: "seminar",
     start_date: "2025-08-22T14:00:00",
     end_date: "2025-08-22T18:00:00",
+    turno: "TARDE",
+    cidade: "São Luís",
+    local_texto: "Renascença Shopping",
     location: "Renascença Shopping",
     is_online: false,
     online_link: null,
     max_participants: 40,
     current_participants: 32,
     price: 0,
-    status: "published",
+    status: "CONFIRMADO",
     instructor_name: "Ana Costa",
     instructor_email: "ana@exemplo.com",
     certificate_available: true,
     created_at: "2025-08-12T09:00:00",
-    event_categories: {
+    category: {
       id: "3",
-      name: "Design",
-      color: "purple"
+      nome: "Design",
+      cor: "#8B5CF6"
     }
   },
   {
@@ -106,21 +122,24 @@ const mockEvents: Event[] = [
     event_type: "workshop",
     start_date: "2025-08-23T09:00:00",
     end_date: "2025-08-23T13:00:00",
+    turno: "MANHA",
+    cidade: "São Luís",
+    local_texto: "Cohama - Centro de Inovação",
     location: "Cohama - Centro de Inovação",
     is_online: false,
     online_link: null,
     max_participants: 15,
     current_participants: 12,
     price: 300,
-    status: "published",
+    status: "CONFIRMADO",
     instructor_name: "Carla Mendes",
     instructor_email: "carla@exemplo.com",
     certificate_available: true,
     created_at: "2025-08-18T11:00:00",
-    event_categories: {
+    category: {
       id: "4",
-      name: "Impressão 3D",
-      color: "orange"
+      nome: "Impressão 3D",
+      cor: "#F59E0B"
     }
   },
   {
@@ -130,21 +149,24 @@ const mockEvents: Event[] = [
     event_type: "workshop",
     start_date: "2025-08-26T08:00:00",
     end_date: "2025-08-26T12:00:00",
+    turno: "MANHA",
+    cidade: "São Luís",
+    local_texto: "SENAI São Luís",
     location: "SENAI São Luís",
     is_online: false,
     online_link: null,
     max_participants: 25,
     current_participants: 20,
     price: 180,
-    status: "published",
+    status: "CONFIRMADO",
     instructor_name: "Rafael Sousa",
     instructor_email: "rafael@exemplo.com",
     certificate_available: true,
     created_at: "2025-08-19T14:00:00",
-    event_categories: {
+    category: {
       id: "5",
-      name: "Eletrônica",
-      color: "red"
+      nome: "Eletrônica",
+      cor: "#EF4444"
     }
   },
   {
@@ -154,21 +176,24 @@ const mockEvents: Event[] = [
     event_type: "course",
     start_date: "2025-08-24T14:00:00",
     end_date: "2025-08-24T18:00:00",
+    turno: "TARDE",
+    cidade: "São Luís",
+    local_texto: "Turu - UEMA",
     location: "Turu - UEMA",
     is_online: false,
     online_link: null,
     max_participants: 35,
     current_participants: 28,
     price: 250,
-    status: "published",
+    status: "CONFIRMADO",
     instructor_name: "Dra. Lucia Santos",
     instructor_email: "lucia@exemplo.com",
     certificate_available: true,
     created_at: "2025-08-16T10:00:00",
-    event_categories: {
+    category: {
       id: "6",
-      name: "IA & Machine Learning",
-      color: "indigo"
+      nome: "IA & Machine Learning",
+      cor: "#6366F1"
     }
   }
 ]
@@ -243,7 +268,8 @@ export async function getAllActiveEvents(): Promise<Event[]> {
         categorias (
           id,
           nome,
-          cor
+          cor,
+          icone
         )
       `)
       // .gte("end_date", now.toISOString()) // REMOVIDO - calendário mostra todos os eventos
@@ -253,30 +279,36 @@ export async function getAllActiveEvents(): Promise<Event[]> {
       return mockEvents // Retorna todos os eventos mock também
     }
 
-    
     // Transform data to match Event interface
     return data.map((event: any) => ({
       id: event.id,
       title: event.title,
+      nome_popular: event.nome_popular,
       description: event.description,
-      event_type: "workshop",
+      event_type: event.event_type || "workshop",
       start_date: event.start_date,
       end_date: event.end_date,
-      location: event.local_texto,
-      is_online: false,
+      turno: event.turno,
+      cidade: event.cidade,
+      local_texto: event.local_texto,
+      location: event.local_texto, // Adicionando propriedade location
+      is_online: event.is_online || false,
       online_link: event.online_link,
       max_participants: event.max_participants,
-      current_participants: event.current_participants,
-      price: 0,
+      current_participants: event.current_participants || 0,
+      price: event.price || 0,
       status: event.status,
       instructor_name: event.instructor_name,
       instructor_email: event.instructor_email,
-      certificate_available: true,
+      certificate_available: event.certificate_available || false,
       created_at: event.created_at,
-      event_categories: event.categorias ? {
+      latitude: event.latitude,
+      longitude: event.longitude,
+      category: event.categorias ? {
         id: event.categorias.id,
-        name: event.categorias.nome,
-        color: event.categorias.cor
+        nome: event.categorias.nome,
+        cor: event.categorias.cor,
+        icone: event.categorias.icone
       } : null
     }))
   } catch (error) {
@@ -304,7 +336,8 @@ export async function getWeeklyEvents(): Promise<Event[]> {
         categorias (
           id,
           nome,
-          cor
+          cor,
+          icone
         )
       `)
       .gte("start_date", startOfWeek.toISOString())
@@ -316,30 +349,36 @@ export async function getWeeklyEvents(): Promise<Event[]> {
       return mockEvents
     }
 
-    
     // Transform data to match Event interface
     return data.map((event: any) => ({
       id: event.id,
       title: event.title,
+      nome_popular: event.nome_popular,
       description: event.description,
-      event_type: "workshop",
+      event_type: event.event_type || "workshop",
       start_date: event.start_date,
       end_date: event.end_date,
-      location: event.local_texto,
-      is_online: false,
+      turno: event.turno,
+      cidade: event.cidade,
+      local_texto: event.local_texto,
+      location: event.local_texto, // Adicionando propriedade location
+      is_online: event.is_online || false,
       online_link: event.online_link,
       max_participants: event.max_participants,
-      current_participants: event.current_participants,
-      price: 0,
+      current_participants: event.current_participants || 0,
+      price: event.price || 0,
       status: event.status,
       instructor_name: event.instructor_name,
       instructor_email: event.instructor_email,
-      certificate_available: true,
+      certificate_available: event.certificate_available || false,
       created_at: event.created_at,
-      event_categories: event.categorias ? {
+      latitude: event.latitude,
+      longitude: event.longitude,
+      category: event.categorias ? {
         id: event.categorias.id,
-        name: event.categorias.nome,
-        color: event.categorias.cor
+        nome: event.categorias.nome,
+        cor: event.categorias.cor,
+        icone: event.categorias.icone
       } : null
     }))
   } catch (error) {
@@ -362,7 +401,8 @@ export async function getEventsWithLocations(): Promise<Event[]> {
         categorias (
           id,
           nome,
-          cor
+          cor,
+          icone
         )
       `)
       // .eq("status", "CONFIRMADO") // Removido filtro de status para mostrar todos os eventos
@@ -378,7 +418,7 @@ export async function getEventsWithLocations(): Promise<Event[]> {
       // Filtrar eventos mock também para apenas futuros
       return mockEvents.filter(event => {
         const eventEndDate = new Date(event.end_date)
-        return eventEndDate >= now && event.location
+        return eventEndDate >= now && event.local_texto
       })
     }
 
@@ -386,25 +426,32 @@ export async function getEventsWithLocations(): Promise<Event[]> {
     return data.map((event: any) => ({
       id: event.id,
       title: event.title,
+      nome_popular: event.nome_popular,
       description: event.description,
-      event_type: "workshop",
+      event_type: event.event_type || "workshop",
       start_date: event.start_date,
       end_date: event.end_date,
-      location: event.local_texto,
-      is_online: false,
+      turno: event.turno,
+      cidade: event.cidade,
+      local_texto: event.local_texto,
+      location: event.local_texto, // Adicionando propriedade location
+      is_online: event.is_online || false,
       online_link: event.online_link,
       max_participants: event.max_participants,
-      current_participants: event.current_participants,
-      price: 0,
+      current_participants: event.current_participants || 0,
+      price: event.price || 0,
       status: event.status,
       instructor_name: event.instructor_name,
       instructor_email: event.instructor_email,
-      certificate_available: true,
+      certificate_available: event.certificate_available || false,
       created_at: event.created_at,
-      event_categories: event.categorias ? {
+      latitude: event.latitude,
+      longitude: event.longitude,
+      category: event.categorias ? {
         id: event.categorias.id,
-        name: event.categorias.nome,
-        color: event.categorias.cor
+        nome: event.categorias.nome,
+        cor: event.categorias.cor,
+        icone: event.categorias.icone
       } : null
     }))
   } catch (error) {
@@ -413,7 +460,7 @@ export async function getEventsWithLocations(): Promise<Event[]> {
     const now = new Date()
     return mockEvents.filter(event => {
       const eventEndDate = new Date(event.end_date)
-      return eventEndDate >= now && event.location
+      return eventEndDate >= now && event.local_texto
     })
   }
 }

@@ -118,8 +118,111 @@
   * {
     @apply border-border outline-ring/50;
   }
+  
+  html {
+    font-feature-settings: 'cv11', 'ss01';
+    font-variation-settings: 'opsz' 850;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  
   body {
     @apply bg-background text-foreground;
+    /* Melhor performance de scroll */
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+  }
+  
+  /* Otimizações de performance para elementos comuns */
+  .transform-gpu {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+  }
+  
+  /* Otimização para animações */
+  .will-change-transform {
+    will-change: transform;
+  }
+  
+  .will-change-auto {
+    will-change: auto;
+  }
+  
+  /* Prevenção de layout shifts */
+  img, video {
+    height: auto;
+    max-width: 100%;
+  }
+  
+  /* Otimização para scroll suave */
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Performance optimizations for specific components */
+@layer components {
+  /* Lazy loading skeleton optimization */
+  .skeleton {
+    @apply animate-pulse bg-muted;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    background-size: 200% 100%;
+    animation: loading 1.5s infinite ease-in-out;
+  }
+  
+  @keyframes loading {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+  
+  /* Optimized card component */
+  .card-optimized {
+    @apply bg-card text-card-foreground rounded-lg border shadow-sm;
+    contain: layout style paint;
+  }
+  
+  /* Virtual scrolling optimization */
+  .virtual-scroll {
+    contain: strict;
+    overflow: auto;
+    scroll-snap-type: y mandatory;
+  }
+  
+  /* Optimized animation classes */
+  .fade-in {
+    animation: fadeIn 0.3s ease-out forwards;
+  }
+  
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
@@ -177,4 +280,32 @@
 
 .dark .shadow-xl {
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+}
+
+/* Otimizações específicas para calendário */
+.rbc-calendar {
+  contain: layout style;
+}
+
+.rbc-event {
+  contain: layout;
+  transform: translateZ(0);
+}
+
+/* Otimizações para o mapa */
+.maplibregl-map {
+  contain: layout style paint;
+}
+
+.maplibregl-canvas {
+  transform: translateZ(0);
+}
+
+/* Critical CSS para Above the Fold content */
+@layer utilities {
+  .critical-above-fold {
+    contain: layout style paint;
+    content-visibility: auto;
+    contain-intrinsic-size: 0 500px;
+  }
 }
