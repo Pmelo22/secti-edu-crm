@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, executeWithRetry } from "@/lib/supabase/server"
 
 // GET /api/events - Listar eventos com filtros
 export async function GET(request: NextRequest) {
@@ -30,111 +30,119 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient()
     console.log('API: Supabase client created')
 
-    // Consulta com categorias incluídas
-    let query = supabase
-      .from("events")
-      .select(`
-        id,
-        title,
-        nome_popular,
-        description,
-        event_type,
-        category_id,
-        start_date,
-        end_date,
-        turno,
-        cidade,
-        local_texto,
-        is_online,
-        online_link,
-        max_participants,
-        current_participants,
-        price,
-        status,
-        instructor_name,
-        instructor_email,
-        certificate_available,
-        notas,
-        latitude,
-        longitude,
-        created_at,
-        updated_at,
-        category:categorias(
+    // Executar query com retry
+    const result = await executeWithRetry(async () => {
+      // Consulta com categorias incluídas
+      let query = supabase
+        .from("events")
+        .select(`
           id,
-          nome,
-          cor,
-          icone
-        )
-      `)
+          title,
+          nome_popular,
+          description,
+          event_type,
+          category_id,
+          start_date,
+          end_date,
+          turno,
+          cidade,
+          local_texto,
+          is_online,
+          online_link,
+          max_participants,
+          current_participants,
+          price,
+          status,
+          instructor_name,
+          instructor_email,
+          certificate_available,
+          notas,
+          latitude,
+          longitude,
+          created_at,
+          updated_at,
+          category:categorias(
+            id,
+            nome,
+            cor,
+            icone
+          )
+        `)
 
-    console.log('API: Base query created')
+      console.log('API: Base query created')
 
-    // Aplicar filtros simples primeiro
-    if (filters.search) {
-      console.log('API: Applying search filter:', filters.search)
-      query = query.or(`title.ilike.%${filters.search}%,description.ilike.%${filters.search}%,nome_popular.ilike.%${filters.search}%`)
-    }
+      // Aplicar filtros simples primeiro
+      if (filters.search) {
+        console.log('API: Applying search filter:', filters.search)
+        query = query.or(`title.ilike.%${filters.search}%,description.ilike.%${filters.search}%,nome_popular.ilike.%${filters.search}%`)
+      }
 
-    if (filters.status && filters.status !== 'all') {
-      console.log('API: Applying status filter:', filters.status)
-      query = query.eq("status", filters.status)
-    }
+      if (filters.status && filters.status !== 'all') {
+        console.log('API: Applying status filter:', filters.status)
+        query = query.eq("status", filters.status)
+      }
 
-    if (filters.category && filters.category !== 'all') {
-      console.log('API: Applying category filter:', filters.category)
-      query = query.eq("category_id", filters.category)
-    }
+      if (filters.category && filters.category !== 'all') {
+        console.log('API: Applying category filter:', filters.category)
+        query = query.eq("category_id", filters.category)
+      }
 
-    if (filters.turno && filters.turno !== 'all') {
-      console.log('API: Applying turno filter:', filters.turno)
-      query = query.eq("turno", filters.turno)
-    }
+      if (filters.turno && filters.turno !== 'all') {
+        console.log('API: Applying turno filter:', filters.turno)
+        query = query.eq("turno", filters.turno)
+      }
 
-    if (filters.cidade) {
-      console.log('API: Applying cidade filter:', filters.cidade)
-      query = query.eq("cidade", filters.cidade)
-    }
+      if (filters.cidade) {
+        console.log('API: Applying cidade filter:', filters.cidade)
+        query = query.eq("cidade", filters.cidade)
+      }
 
-    if (filters.date_from) {
-      console.log('API: Applying date_from filter:', filters.date_from)
-      query = query.gte("start_date", filters.date_from)
-    }
+      if (filters.date_from) {
+        console.log('API: Applying date_from filter:', filters.date_from)
+        query = query.gte("start_date", filters.date_from)
+      }
 
-    if (filters.date_to) {
-      console.log('API: Applying date_to filter:', filters.date_to)
-      query = query.lte("start_date", filters.date_to)
-    }
+      if (filters.date_to) {
+        console.log('API: Applying date_to filter:', filters.date_to)
+        query = query.lte("start_date", filters.date_to)
+      }
 
-    if (filters.is_online !== undefined) {
-      console.log('API: Applying is_online filter:', filters.is_online)
-      query = query.eq("is_online", filters.is_online)
-    }
+      if (filters.is_online !== undefined) {
+        console.log('API: Applying is_online filter:', filters.is_online)
+        query = query.eq("is_online", filters.is_online)
+      }
 
-    if (filters.has_certificate !== undefined) {
-      console.log('API: Applying has_certificate filter:', filters.has_certificate)
-      query = query.eq("certificate_available", filters.has_certificate)
-    }
+      if (filters.has_certificate !== undefined) {
+        console.log('API: Applying has_certificate filter:', filters.has_certificate)
+        query = query.eq("certificate_available", filters.has_certificate)
+      }
 
-    // Ordenar por data
-    query = query.order("start_date", { ascending: true })
+      // Ordenar por data (mais recente primeiro quando sem filtros)
+      query = query.order("start_date", { ascending: false })
 
-    console.log('API: Executing query...')
-    const { data, error } = await query
+      console.log('API: Executing query...')
+      const { data, error } = await query
 
-    if (error) {
-      console.error('API: Query error:', error)
-      return NextResponse.json(
-        { success: false, error: `Database error: ${error.message}`, code: error.code },
-        { status: 500 }
-      )
-    }
+      if (error) {
+        console.error('API: Query error:', error)
+        throw new Error(`Database error: ${error.message}`)
+      }
 
-    console.log('API: Query successful. Results:', data?.length || 0)
+      return data
+    })
+
+    console.log('API: Query successful. Results:', result?.length || 0)
+    console.log('API: Sample result with category:', result?.[0] ? {
+      id: result[0].id,
+      title: result[0].title,
+      category_id: result[0].category_id,
+      category: result[0].category
+    } : 'No results')
 
     return NextResponse.json({
       success: true,
-      data: data || [],
-      total: data?.length || 0
+      data: result || [],
+      total: result?.length || 0
     })
 
   } catch (error) {
@@ -161,9 +169,10 @@ export async function POST(request: NextRequest) {
       nome_popular: body.nome_popular || null,
       description: body.description || null,
       event_type: (body.event_type || 'CAPACITACAO').toUpperCase(),
+      category_id: body.category_id && body.category_id !== '' ? body.category_id : null,
       start_date: body.start_date,
       end_date: body.end_date,
-      turno: body.turno || 'MANHA',
+      turno: body.turno || 'MANHÃ',
       cidade: body.cidade || 'São Luís',
       local_texto: body.local_texto || body.location || 'Local a definir',
       is_online: body.is_online || false,
@@ -175,6 +184,8 @@ export async function POST(request: NextRequest) {
       instructor_name: body.instructor_name || null,
       instructor_email: body.instructor_email || null,
       certificate_available: body.certificate_available || false,
+      latitude: body.latitude || null,
+      longitude: body.longitude || null,
       notas: body.notas || null
     }
 

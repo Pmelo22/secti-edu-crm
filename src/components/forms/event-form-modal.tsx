@@ -48,7 +48,6 @@ import {
 } from '@/components/ui/select'
 import { StatusBadge } from '@/components/badges/event-badges'
 import { LocationPicker, type LocationPoint } from '@/components/ui/location-picker'
-import { CATEGORY_NAMES } from '@/lib/categories'
 import type { Event } from '@/lib/types/events'
 
 // Schema simples para o modal
@@ -56,20 +55,31 @@ const simpleEventSchema = z.object({
   title: z.string().min(1, "Título é obrigatório"),
   nome_popular: z.string().optional(),
   description: z.string().optional(),
-  categoria: z.string().optional(),
+  event_type: z.string().default('CAPACITACAO'),
+  category_id: z.string().optional(),
   status: z.enum(['PENDENTE', 'CONFIRMADO', 'ADIADO', 'CANCELADO', 'CONCLUIDO']),
-  turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
-  capacidade_maxima: z.number().min(0).optional(),
-  participantes_presentes: z.number().min(0).optional(),
-  endereco_completo: z.string().optional(),
-  publico_alvo: z.string().optional(),
+  turno: z.enum(['MANHÃ', 'TARDE', 'NOITE']).optional(),
+  max_participants: z.number().min(0).optional(),
+  current_participants: z.number().min(0).optional(),
+  cidade: z.string().default('São Luís'),
+  local_texto: z.string().optional(),
   instructor_name: z.string().optional(),
   instructor_email: z.string().optional(),
-  objetivos: z.string().optional(),
-  metodologia: z.string().optional(),
   certificate_available: z.boolean().default(true),
   start_date: z.string(),
-  end_date: z.string()
+  end_date: z.string(),
+  price: z.number().min(0).default(0),
+  is_online: z.boolean().default(false),
+  latitude: z.number().optional(),
+  longitude: z.number().optional()
+}).refine((data) => {
+  if (data.start_date && data.end_date) {
+    return new Date(data.start_date) < new Date(data.end_date)
+  }
+  return true
+}, {
+  message: "Data de início deve ser anterior à data de fim",
+  path: ["end_date"]
 })
 
 type SimpleEventFormData = z.infer<typeof simpleEventSchema>
@@ -88,10 +98,9 @@ const EVENT_TEMPLATES = [
     name: 'Workshop',
     icon: Wrench,
     data: {
-      categoria: 'Oficina de Robótica (Básica e/ou Avançada)',
-      turno: 'MANHA',
-      capacidade_maxima: 25,
-      publico_alvo: 'Professores da rede pública e estudantes de licenciatura'
+      category_id: 'Robótica',
+      turno: 'MANHÃ',
+      max_participants: 25
     }
   },
   {
@@ -99,10 +108,9 @@ const EVENT_TEMPLATES = [
     name: 'Curso',
     icon: GraduationCap,
     data: {
-      categoria: 'Oficina de Informática Básica',
-      turno: 'MANHA',
-      capacidade_maxima: 30,
-      publico_alvo: 'Professores e coordenadores pedagógicos'
+      category_id: 'Informática',
+      turno: 'MANHÃ',
+      max_participants: 30
     }
   },
   {
@@ -110,10 +118,9 @@ const EVENT_TEMPLATES = [
     name: 'Seminário',
     icon: UserCheck,
     data: {
-      categoria: 'Oficina de IA Generativa',
+      category_id: 'Inteligência Artificial',
       turno: 'TARDE',
-      capacidade_maxima: 100,
-      publico_alvo: 'Comunidade educacional em geral'
+      max_participants: 100
     }
   },
   {
@@ -121,19 +128,23 @@ const EVENT_TEMPLATES = [
     name: 'Treinamento',
     icon: Sparkles,
     data: {
-      categoria: 'Oficina de Games',
-      turno: 'MANHA',
-      capacidade_maxima: 20,
-      publico_alvo: 'Professores e técnicos em educação'
+      category_id: 'Games',
+      turno: 'MANHÃ',
+      max_participants: 20
     }
   }
 ]
 
-const COMMON_CATEGORIES = CATEGORY_NAMES
+interface Category {
+  id: string;
+  nome: string;
+}
 
 export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFormModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedLocation, setSelectedLocation] = useState<LocationPoint | null>(null)
+  const [categories, setCategories] = useState<any[]>([])
+  const [loadingCategories, setLoadingCategories] = useState(true)
 
   const form = useForm<SimpleEventFormData>({
     resolver: zodResolver(simpleEventSchema),
@@ -141,22 +152,71 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
       title: '',
       nome_popular: '',
       description: '',
-      categoria: '',
+      event_type: 'CAPACITACAO',
+      category_id: '',
       status: 'PENDENTE',
-      turno: 'MANHA',
-      capacidade_maxima: 30,
-      participantes_presentes: 0,
-      endereco_completo: '',
-      publico_alvo: '',
+      turno: 'MANHÃ',
+      max_participants: 30,
+      current_participants: 0,
+      cidade: 'São Luís',
+      local_texto: '',
       instructor_name: '',
       instructor_email: '',
-      objetivos: '',
-      metodologia: '',
       certificate_available: true,
       start_date: '',
-      end_date: ''
+      end_date: '',
+      price: 0,
+      is_online: false,
+      latitude: undefined,
+      longitude: undefined
     }
   })
+
+  // Buscar categorias do banco de dados
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        setLoadingCategories(true)
+        const response = await fetch('/api/categories')
+        if (response.ok) {
+          const data = await response.json()
+          setCategories(data || [])
+        } else {
+          console.error('Erro ao buscar categorias')
+          // Fallback para categorias padrão em caso de erro
+          setCategories([
+            { id: '1', nome: 'Robótica' },
+            { id: '2', nome: 'Inteligência Artificial' },
+            { id: '3', nome: 'Games' },
+            { id: '4', nome: 'Informática' },
+            { id: '5', nome: 'Design' },
+            { id: '6', nome: 'Programação' },
+            { id: '7', nome: 'Impressão 3D' },
+            { id: '8', nome: 'Eletrônica' }
+          ])
+        }
+      } catch (error) {
+        console.error('Erro ao buscar categorias:', error)
+        // Fallback para categorias padrão em caso de erro
+        setCategories([
+          { id: '1', nome: 'Robótica' },
+          { id: '2', nome: 'Inteligência Artificial' },
+          { id: '3', nome: 'Games' },
+          { id: '4', nome: 'Informática' },
+          { id: '5', nome: 'Design' },
+          { id: '6', nome: 'Programação' },
+          { id: '7', nome: 'Impressão 3D' },
+          { id: '8', nome: 'Eletrônica' }
+        ])
+      } finally {
+        setLoadingCategories(false)
+      }
+    }
+
+    if (open) {
+      fetchCategories()
+    }
+  }, [open])
 
   // Preencher formulário quando um evento for passado
   useEffect(() => {
@@ -165,25 +225,22 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
         title: event.title || '',
         nome_popular: event.nome_popular || '',
         description: event.description || '',
-        categoria: (event as any).categoria || '',
+        event_type: (event as any).event_type || 'CAPACITACAO',
+        category_id: (event as any).category_id || '',
         status: (event.status as any) || 'PENDENTE',
-        turno: (event.turno as any) || 'MANHA',
-        capacidade_maxima: (event as any).capacidade_maxima || 30,
-        participantes_presentes: (event as any).participantes_presentes || 0,
-        endereco_completo: (event as any).endereco_completo || '',
-        publico_alvo: (event as any).publico_alvo || '',
+        turno: (event.turno as any) || 'MANHÃ',
+        max_participants: (event as any).max_participants || 30,
+        current_participants: (event as any).current_participants || 0,
+        cidade: (event as any).cidade || 'São Luís',
+        local_texto: (event as any).local_texto || '',
         instructor_name: event.instructor_name || '',
         instructor_email: event.instructor_email || '',
-        objetivos: (event as any).objetivos || '',
-        metodologia: (event as any).metodologia || '',
         certificate_available: event.certificate_available || true,
         start_date: event.start_date || '',
-        end_date: event.end_date || ''
+        end_date: event.end_date || '',
+        price: (event as any).price || 0,
+        is_online: (event as any).is_online || false
       })
-
-      if (event.start_date) {
-        // Data será preenchida automaticamente pelo form.reset
-      }
 
       if (event.latitude && event.longitude) {
         setSelectedLocation({
@@ -203,7 +260,17 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
   const applyTemplate = (template: typeof EVENT_TEMPLATES[0]) => {
     Object.entries(template.data).forEach(([key, value]) => {
-      form.setValue(key as keyof SimpleEventFormData, value as any)
+      if (key === 'category_id' && typeof value === 'string') {
+        // Buscar o ID da categoria pelo nome
+        const category = categories.find(cat => cat.nome === value)
+        if (category) {
+          form.setValue(key as keyof SimpleEventFormData, category.id as any)
+        } else {
+          form.setValue(key as keyof SimpleEventFormData, value as any)
+        }
+      } else {
+        form.setValue(key as keyof SimpleEventFormData, value as any)
+      }
     })
   }
 
@@ -211,12 +278,14 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
     setIsSubmitting(true)
     
     try {
-      // Adicionar coordenadas se selecionadas
+      // Preparar dados finais incluindo coordenadas
       const finalData = {
         ...data,
         latitude: selectedLocation?.lat || null,
         longitude: selectedLocation?.lng || null
       }
+
+      console.log('Enviando dados:', finalData)
 
       const url = event ? `/api/events/${event.id}` : '/api/events'
       const method = event ? 'PUT' : 'POST'
@@ -230,7 +299,9 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
       })
 
       if (!response.ok) {
-        throw new Error('Erro ao salvar evento')
+        const errorData = await response.json()
+        console.error('Erro na resposta:', errorData)
+        throw new Error(errorData.error || 'Erro ao salvar evento')
       }
 
       onSuccess?.()
@@ -239,6 +310,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
       setSelectedLocation(null)
     } catch (error) {
       console.error('Erro ao salvar evento:', error)
+      alert('Erro ao salvar evento: ' + (error instanceof Error ? error.message : 'Erro desconhecido'))
     } finally {
       setIsSubmitting(false)
     }
@@ -327,22 +399,32 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
                 <FormField
                   control={form.control}
-                  name="categoria"
+                  name="category_id"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Categoria</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Selecione uma categoria" />
+                            <SelectValue placeholder={loadingCategories ? "Carregando categorias..." : "Selecione uma categoria"} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {COMMON_CATEGORIES.map((category) => (
-                            <SelectItem key={category} value={category}>
-                              {category}
-                            </SelectItem>
-                          ))}
+                          {loadingCategories ? (
+                            <div className="p-2 text-sm text-muted-foreground">
+                              Carregando categorias...
+                            </div>
+                          ) : categories.length > 0 ? (
+                            categories.map((category) => (
+                              <SelectItem key={category.id} value={category.id}>
+                                {category.nome}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <div className="p-2 text-sm text-muted-foreground">
+                              Nenhuma categoria encontrada
+                            </div>
+                          )}
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -380,7 +462,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
-                    name="capacidade_maxima"
+                    name="max_participants"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Participantes previstos</FormLabel>
@@ -388,7 +470,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                           <Input 
                             type="number" 
                             placeholder="Ex: 30"
-                            {...field} 
+                            value={field.value || ''} 
                             onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
                           />
                         </FormControl>
@@ -399,7 +481,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
                   <FormField
                     control={form.control}
-                    name="participantes_presentes"
+                    name="current_participants"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Participantes presentes</FormLabel>
@@ -407,7 +489,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                           <Input 
                             type="number" 
                             placeholder="Ex: 25"
-                            {...field} 
+                            value={field.value || ''} 
                             onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
                           />
                         </FormControl>
@@ -423,14 +505,14 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Turno</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Selecione o turno" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="MANHA">Manhã</SelectItem>
+                          <SelectItem value="MANHÃ">Manhã</SelectItem>
                           <SelectItem value="TARDE">Tarde</SelectItem>
                           <SelectItem value="NOITE">Noite</SelectItem>
                         </SelectContent>
@@ -486,24 +568,6 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
                 <FormField
                   control={form.control}
-                  name="publico_alvo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Público Alvo</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Ex: Professores da rede pública, Estudantes de pedagogia..."
-                          className="min-h-[80px]"
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
                   name="instructor_name"
                   render={({ field }) => (
                     <FormItem>
@@ -550,7 +614,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                   )}
                   <div className="flex items-center space-x-4 text-xs text-muted-foreground">
                     <span>⏰ {form.watch('turno')}</span>
-                    <span>👥 {form.watch('capacidade_maxima')} previstos / {form.watch('participantes_presentes')} presentes</span>
+                    <span>👥 {form.watch('max_participants')} previstos / {form.watch('current_participants')} presentes</span>
                   </div>
                 </div>
               </motion.div>

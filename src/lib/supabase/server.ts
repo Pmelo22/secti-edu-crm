@@ -39,20 +39,60 @@ export const createClient = cache(async () => {
 
   const cookieStore = await cookies()
 
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!, 
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, 
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll()
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
+          } catch {
+            // The `setAll` method was called from a Server Component.
+            // This can be ignored if you have middleware refreshing
+            // user sessions.
+          }
+        },
       },
-      setAll(cookiesToSet) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
-        } catch {
-          // The `setAll` method was called from a Server Component.
-          // This can be ignored if you have middleware refreshing
-          // user sessions.
-        }
+      global: {
+        headers: {
+          'Cache-Control': 'no-cache',
+        },
       },
-    },
-  })
+      db: {
+        schema: 'public',
+      },
+    }
+  )
 })
+
+// Função auxiliar para executar queries com retry
+export async function executeWithRetry<T>(
+  queryFn: () => Promise<T>,
+  maxRetries: number = 3,
+  delay: number = 1000
+): Promise<T> {
+  let lastError: Error
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      console.log(`[Retry ${attempt}/${maxRetries}] Executando query...`)
+      return await queryFn()
+    } catch (error) {
+      lastError = error as Error
+      console.error(`[Retry ${attempt}/${maxRetries}] Erro:`, lastError.message)
+      
+      if (attempt === maxRetries) {
+        throw lastError
+      }
+      
+      // Aguardar antes da próxima tentativa
+      await new Promise(resolve => setTimeout(resolve, delay * attempt))
+    }
+  }
+  
+  throw lastError!
+}

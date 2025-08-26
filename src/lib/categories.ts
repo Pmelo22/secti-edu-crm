@@ -1,12 +1,14 @@
 import { 
-  Cpu, 
+  Bot, 
   Printer, 
   Palette, 
   Gamepad2, 
   Monitor, 
-  Cog, 
+  Code, 
   Video, 
   Brain,
+  Zap,
+  TrendingUp,
   LucideIcon
 } from 'lucide-react'
 
@@ -18,63 +20,70 @@ export interface Category {
   description: string
 }
 
-// Novas categorias definidas pelo usuário
+// Categorias simplificadas baseadas no banco de dados
 export const CATEGORIES: Category[] = [
   {
-    id: 'robotica-basica',
-    name: 'Oficina de Robótica (Básica e/ou Avançada)',
-    icon: Cpu,
-    color: '#3B82F6', // Azul
-    description: 'Robótica educacional básica e avançada'
+    id: 'robotica',
+    name: 'Robótica',
+    icon: Bot,
+    color: '#10B981', // Verde
+    description: 'Robótica educacional e maker'
   },
   {
-    id: 'impressao-3d',
-    name: 'Oficina de Impressão 3D',
-    icon: Printer,
-    color: '#EF4444', // Vermelho
-    description: 'Modelagem e impressão 3D'
-  },
-  {
-    id: 'canva',
-    name: 'Oficina de Canva',
-    icon: Palette,
-    color: '#8B5CF6', // Roxo
-    description: 'Design gráfico com Canva'
+    id: 'inteligencia-artificial',
+    name: 'Inteligência Artificial',
+    icon: Brain,
+    color: '#FF6B35', // Laranja
+    description: 'IA generativa e machine learning'
   },
   {
     id: 'games',
-    name: 'Oficina de Games',
+    name: 'Games',
     icon: Gamepad2,
-    color: '#10B981', // Verde
+    color: '#9B59B6', // Roxo
     description: 'Desenvolvimento e criação de jogos'
   },
   {
-    id: 'informatica-basica',
-    name: 'Oficina de Informática Básica',
+    id: 'informatica',
+    name: 'Informática',
     icon: Monitor,
+    color: '#3498DB', // Azul
+    description: 'Informática básica e digital literacy'
+  },
+  {
+    id: 'design',
+    name: 'Design',
+    icon: Palette,
+    color: '#8B5CF6', // Roxo claro
+    description: 'Design gráfico e criação visual'
+  },
+  {
+    id: 'programacao',
+    name: 'Programação',
+    icon: Code,
+    color: '#3B82F6', // Azul forte
+    description: 'Programação e desenvolvimento'
+  },
+  {
+    id: 'impressao-3d',
+    name: 'Impressão 3D',
+    icon: Printer,
     color: '#F59E0B', // Amarelo
-    description: 'Conceitos básicos de informática'
+    description: 'Modelagem e impressão 3D'
   },
   {
-    id: 'robotica-maker',
-    name: 'Robótica Maker',
-    icon: Cog,
-    color: '#EC4899', // Rosa
-    description: 'Robótica maker e projetos DIY'
+    id: 'eletronica',
+    name: 'Eletrônica',
+    icon: Zap,
+    color: '#EF4444', // Vermelho
+    description: 'Eletrônica básica e circuitos'
   },
   {
-    id: 'video-canva',
-    name: 'Criação de Vídeos com Canva',
-    icon: Video,
+    id: 'empreendedorismo',
+    name: 'Empreendedorismo',
+    icon: TrendingUp,
     color: '#06B6D4', // Cyan
-    description: 'Edição e criação de vídeos'
-  },
-  {
-    id: 'ia-generativa',
-    name: 'Oficina de IA Generativa',
-    icon: Brain,
-    color: '#84CC16', // Lima
-    description: 'Inteligência artificial generativa'
+    description: 'Empreendedorismo e inovação'
   }
 ]
 
@@ -103,18 +112,36 @@ export function getCategoryIcon(categoryName: string): {
   }
 }
 
-// Função para gerar SVG paths dos ícones das categorias
+// Função para gerar SVG paths dos ícones das categorias (ícones específicos e reconhecíveis)
 export function getCategoryIconSvgPath(categoryName: string): string {
   const iconPaths: { [key: string]: string } = {
-    'Oficina de Robótica (Básica e/ou Avançada)': '<path d="M3 19v-8.93a2 2 0 0 1 .89-1.664l7-4.666a2 2 0 0 1 2.22 0l7 4.666A2 2 0 0 1 21 10.07V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm5-7a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm6 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/>',
-    'Oficina de Impressão 3D': '<path d="M6 9a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9Z"/><path d="M4 7h16v2H4V7Z"/><path d="M6 15h12v2a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-2Z"/>',
-    'Oficina de Canva': '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2ZM8 17l4-8 4 8H8Z"/><circle cx="12" cy="7" r="2"/>',
-    'Oficina de Games': '<path d="M6 12h4m4 0h4m-2-6v4m0 4v4"/><rect x="2" y="8" width="20" height="8" rx="4"/>',
-    'Oficina de Informática Básica': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v16M6 8h12M6 16h12"/>',
-    'Robótica Maker': '<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="m19.5 8.5-1.414-1.414L16 9.172V7a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2.172L5.914 7.086 4.5 8.5l2.086 2.086L4.5 12.5l1.414 1.414L8 11.828V14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.172l2.086 2.086L19.5 12.5l-2.086-2.086L19.5 8.5Z"/>',
-    'Criação de Vídeos com Canva': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
-    'Oficina de IA Generativa': '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-5 0V4.5A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 8.5a2.5 2.5 0 0 1 5 0v7a2.5 2.5 0 0 1-5 0v-7Z"/><path d="M2 12.5a2.5 2.5 0 0 1 5 0v7a2.5 2.5 0 0 1-5 0v-7Z"/>'
+    // 🤖 Robótica - ícone de robô
+    'Robótica': '<path d="M12 2a2 2 0 0 1 2 2v2h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3v2a2 2 0 0 1-2 2v3a1 1 0 0 1-2 0v-3a2 2 0 0 1-2-2v-2H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3V4a2 2 0 0 1 2-2z"/><circle cx="9" cy="8" r="1"/><circle cx="15" cy="8" r="1"/><path d="M9 12h6"/>',
+    
+    // 🧠 Inteligência Artificial - ícone de cérebro/neurônio
+    'Inteligência Artificial': '<path d="M12 3a6 6 0 0 0-6 6c0 4 3 5.5 6 5.5s6-1.5 6-5.5a6 6 0 0 0-6-6z"/><path d="M8 10.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/><path d="M16 10.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/><path d="M12 16v3"/><path d="M8 19h8"/>',
+    
+    // 🎮 Games - ícone de controle de jogo
+    'Games': '<path d="M6 12h4m4 0h4m-2-6v4m0 4v4"/><rect x="2" y="8" width="20" height="8" rx="4"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="10" r="1"/><circle cx="16" cy="14" r="1"/>',
+    
+    // 💻 Informática - ícone de computador/monitor
+    'Informática': '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 20h8"/><path d="M12 18v2"/><circle cx="8" cy="10" r="1"/><circle cx="16" cy="10" r="1"/><path d="M6 14h12"/>',
+    
+    // 🎨 Design - ícone de paleta de cores
+    'Design': '<path d="M12 2a10 10 0 1 0 10 10 1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1 7 7 0 1 1 7-7 1 1 0 0 1 1 1v2a1 1 0 0 1-1 1z"/><circle cx="7" cy="9" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="16" cy="10" r="1"/><circle cx="9" cy="13" r="1"/>',
+    
+    // 💻 Programação - ícone de código
+    'Programação': '<path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/><path d="M10 4l4 16"/>',
+    
+    // 🖨️ Impressão 3D - ícone de impressora 3D
+    'Impressão 3D': '<path d="M17 17h2a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2"/><path d="M19 17v2a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-2"/><circle cx="17" cy="9" r="1"/><path d="M7 7h10"/><path d="M7 17h10"/>',
+    
+    // ⚡ Eletrônica - ícone de raio/circuito
+    'Eletrônica': '<path d="M11 4H7L3 14h4l-2 6 9-10h-4l2-6z"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M16 6h-2"/><path d="M16 18h-2"/>',
+    
+    // 📈 Empreendedorismo - ícone de gráfico crescente
+    'Empreendedorismo': '<path d="M3 3v18h18"/><path d="m7 12 4-4 4 4 4-4"/><circle cx="7" cy="12" r="1"/><circle cx="11" cy="8" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="19" cy="8" r="1"/>'
   }
   
-  return iconPaths[categoryName] || iconPaths['Oficina de Informática Básica'] // fallback
+  return iconPaths[categoryName] || iconPaths['Informática'] // fallback para informática
 }

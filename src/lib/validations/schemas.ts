@@ -107,26 +107,36 @@ export const eventSchema = z.object({
   event_type: z.string().transform((val) => val.toUpperCase()).refine((val) => ['CAPACITACAO', 'WORKSHOP', 'PALESTRA', 'CURSO', 'SEMINARIO', 'WEBINAR', 'TREINAMENTO'].includes(val), {
     message: "Tipo de evento inválido"
   }).default('CAPACITACAO'),
-  category_id: z.string().uuid().optional().nullable(),
+  category_id: z.string()
+    .transform((val) => {
+      // Se for string vazia ou não for um UUID válido, retorna null
+      if (!val || val.trim() === '') return null
+      // Verifica se é um UUID válido (formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      return uuidRegex.test(val) ? val : null
+    })
+    .nullable()
+    .optional(),
   start_date: z.string()
     .refine(isValidDateString, "Formato de data inválido")
     .transform(normalizeDateString),
   end_date: z.string()
     .refine(isValidDateString, "Formato de data inválido")
     .transform(normalizeDateString),
-  turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
-  cidade: z.string().min(1, "Cidade é obrigatória").max(100, "Nome da cidade muito longo").optional(),
-  location: z.string().max(200, "Localização muito longa").optional().nullable(),
+  turno: z.enum(['MANHÃ', 'TARDE', 'NOITE']).optional(),
+  cidade: z.string().min(1, "Cidade é obrigatória").max(100, "Nome da cidade muito longo"),
   local_texto: z.string().max(200, "Local muito longo").optional(),
   is_online: z.boolean().default(false),
   online_link: z.string().url("URL inválida").optional().nullable().or(z.literal('')),
-  max_participants: z.number().int().positive().optional().nullable(),
+  max_participants: z.number().int().min(1).optional().nullable(),
   price: z.number().min(0, "Preço não pode ser negativo").default(0),
   status: z.enum(['PENDENTE', 'CONFIRMADO', 'ADIADO', 'CANCELADO', 'CONCLUIDO']),
   instructor_name: z.string().max(100, "Nome do instrutor muito longo").optional().nullable(),
   instructor_email: z.string().email("Email inválido").optional().nullable().or(z.literal('')),
   certificate_available: z.boolean().default(false),
   notas: z.string().max(1000, "Notas muito longas").optional(),
+  latitude: z.number().optional().nullable(),
+  longitude: z.number().optional().nullable(),
   equipe_ids: z.array(z.string().uuid()).default([]),
   papeis: z.record(z.string(), z.string()).default({})
 }).refine((data) => new Date(data.start_date) < new Date(data.end_date), {
@@ -161,7 +171,7 @@ export const searchFiltersSchema = z.object({
   category: z.string().uuid().optional(),
   event_type: z.string().optional(),
   status: z.string().optional(),
-  turno: z.enum(['MANHA', 'TARDE', 'NOITE']).optional(),
+  turno: z.enum(['MANHÃ', 'TARDE', 'NOITE']).optional(),
   cidade: z.string().max(100).optional(),
   responsavel: z.string().uuid().optional(),
   date_from: z.string().date().optional(),
@@ -263,3 +273,4 @@ export type EventFormData = z.infer<typeof eventSchema>
 export type ParticipanteFormData = z.infer<typeof participanteSchema>
 export type EquipeFormData = z.infer<typeof equipeSchema>
 export type SearchFiltersData = z.infer<typeof searchFiltersSchema>
+ 
