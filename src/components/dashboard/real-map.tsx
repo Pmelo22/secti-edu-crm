@@ -144,6 +144,18 @@ export function RealMap() {
     return marker
   }, [])
 
+  // Função auxiliar para ajustar brilho da cor
+  const adjustBrightness = (hexColor: string, percent: number): string => {
+    const num = parseInt(hexColor.replace('#', ''), 16)
+    const amt = Math.round(2.55 * percent)
+    const R = (num >> 16) + amt
+    const G = (num >> 8 & 0x00FF) + amt
+    const B = (num & 0x0000FF) + amt
+    return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+      (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+      (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1)
+  }
+
   // Adicionar markers dos eventos (otimizado)
   const addEventMarkers = useCallback(() => {
     if (!map.current || !window.maplibregl) return
@@ -206,19 +218,19 @@ export function RealMap() {
         const categoryInfo = getCategoryIcon(event.category?.nome || '')
         const color = categoryInfo.color
         
-        // Gera SVG do ícone da categoria dinamicamente
-        const iconSvg = `<svg class="w-5 h-5 text-white" fill="currentColor" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24">
+        // Gera SVG do ícone da categoria com design mais moderno e reconhecível
+        const iconSvg = `<svg class="w-5 h-5 text-white" fill="white" stroke="white" stroke-width="1.5" viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));">
           ${getCategoryIconSvgPath(event.category?.nome || '')}
         </svg>`
         
         const eventMarker = createMarker(
           coordinates,
           `<div class="relative">
-            <div class="w-10 h-10 rounded-full shadow-lg border-3 border-white flex items-center justify-center transform hover:scale-110 transition-transform cursor-pointer" style="background-color: ${color}">
+            <div class="w-12 h-12 rounded-full shadow-xl border-3 border-white flex items-center justify-center transform hover:scale-110 transition-all duration-200 cursor-pointer" style="background: linear-gradient(135deg, ${color} 0%, ${adjustBrightness(color, -15)} 100%);">
               ${iconSvg}
             </div>
             ${event.current_participants && event.current_participants > 0 ? `
-              <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
+              <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-semibold shadow-md border-2 border-white">
                 ${event.current_participants}
               </div>
             ` : ''}

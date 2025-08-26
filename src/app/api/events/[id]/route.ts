@@ -142,40 +142,7 @@ export async function PUT(
       )
     }
 
-    // Verificar conflitos de horário/local (excluindo o próprio evento)
-    if (!validatedData.is_online && validatedData.local_texto) {
-      console.log('Verificando conflitos para evento ID:', id)
-      console.log('Dados para verificação:', {
-        cidade: validatedData.cidade,
-        local_texto: validatedData.local_texto,
-        start_date: validatedData.start_date,
-        end_date: validatedData.end_date
-      })
-
-      const { data: conflicts } = await supabase
-        .from("events")
-        .select("id, title, start_date, end_date")
-        .eq("cidade", validatedData.cidade)
-        .eq("local_texto", validatedData.local_texto)
-        .gte("end_date", validatedData.start_date)
-        .lte("start_date", validatedData.end_date)
-        .neq("status", "CANCELADO")
-        .neq("id", id) // Excluir o próprio evento
-
-      console.log('Conflitos encontrados:', conflicts)
-
-      if (conflicts && conflicts.length > 0) {
-        console.log('Retornando erro de conflito para:', conflicts[0].title)
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: "Conflito de horário detectado",
-            details: `Já existe um evento no mesmo local e horário: ${conflicts[0].title}`
-          },
-          { status: 409 }
-        )
-      }
-    }
+    console.log('API UPDATE: Preparando dados atualizados...')
 
     // Preparar dados atualizados
     const updatedData = {
@@ -183,7 +150,7 @@ export async function PUT(
       nome_popular: validatedData.nome_popular || null,
       description: validatedData.description || null,
       event_type: validatedData.event_type,
-      category_id: validatedData.category_id || null,
+      category_id: validatedData.category_id && validatedData.category_id !== '' ? validatedData.category_id : null,
       start_date: validatedData.start_date,
       end_date: validatedData.end_date,
       turno: validatedData.turno,
@@ -197,6 +164,8 @@ export async function PUT(
       instructor_name: validatedData.instructor_name || null,
       instructor_email: validatedData.instructor_email || null,
       certificate_available: validatedData.certificate_available,
+      latitude: validatedData.latitude || null,
+      longitude: validatedData.longitude || null,
       notas: validatedData.notas || null,
       updated_at: new Date().toISOString()
     }

@@ -167,9 +167,10 @@ export async function POST(request: NextRequest) {
       nome_popular: body.nome_popular || null,
       description: body.description || null,
       event_type: (body.event_type || 'CAPACITACAO').toUpperCase(),
+      category_id: body.category_id && body.category_id !== '' ? body.category_id : null,
       start_date: body.start_date,
       end_date: body.end_date,
-      turno: body.turno || 'MANHA',
+      turno: body.turno || 'MANHÃ',
       cidade: body.cidade || 'São Luís',
       local_texto: body.local_texto || body.location || 'Local a definir',
       is_online: body.is_online || false,
@@ -181,6 +182,8 @@ export async function POST(request: NextRequest) {
       instructor_name: body.instructor_name || null,
       instructor_email: body.instructor_email || null,
       certificate_available: body.certificate_available || false,
+      latitude: body.latitude || null,
+      longitude: body.longitude || null,
       notas: body.notas || null
     }
 

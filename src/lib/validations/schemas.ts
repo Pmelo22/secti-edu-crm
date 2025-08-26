@@ -107,7 +107,16 @@ export const eventSchema = z.object({
   event_type: z.string().transform((val) => val.toUpperCase()).refine((val) => ['CAPACITACAO', 'WORKSHOP', 'PALESTRA', 'CURSO', 'SEMINARIO', 'WEBINAR', 'TREINAMENTO'].includes(val), {
     message: "Tipo de evento inválido"
   }).default('CAPACITACAO'),
-  category_id: z.string().uuid().optional().nullable(),
+  category_id: z.string()
+    .transform((val) => {
+      // Se for string vazia ou não for um UUID válido, retorna null
+      if (!val || val.trim() === '') return null
+      // Verifica se é um UUID válido (formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      return uuidRegex.test(val) ? val : null
+    })
+    .nullable()
+    .optional(),
   start_date: z.string()
     .refine(isValidDateString, "Formato de data inválido")
     .transform(normalizeDateString),
@@ -126,6 +135,8 @@ export const eventSchema = z.object({
   instructor_email: z.string().email("Email inválido").optional().nullable().or(z.literal('')),
   certificate_available: z.boolean().default(false),
   notas: z.string().max(1000, "Notas muito longas").optional(),
+  latitude: z.number().optional().nullable(),
+  longitude: z.number().optional().nullable(),
   equipe_ids: z.array(z.string().uuid()).default([]),
   papeis: z.record(z.string(), z.string()).default({})
 }).refine((data) => new Date(data.start_date) < new Date(data.end_date), {
@@ -262,3 +273,4 @@ export type EventFormData = z.infer<typeof eventSchema>
 export type ParticipanteFormData = z.infer<typeof participanteSchema>
 export type EquipeFormData = z.infer<typeof equipeSchema>
 export type SearchFiltersData = z.infer<typeof searchFiltersSchema>
+ 
