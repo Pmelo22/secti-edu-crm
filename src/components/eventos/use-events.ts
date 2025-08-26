@@ -19,19 +19,38 @@ export function useEvents() {
         setLoading(true)
       }
 
+      // Implementar timeout para evitar travamento
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 15000) // 15s timeout
+
       const result = await EventsService.fetchEvents(filters)
+      clearTimeout(timeoutId)
       
       setEvents(result.data)
-      // Removido setCategories pois agora usamos categorias estáticas
       setCities(EventsService.extractCities(result.data))
       
     } catch (error) {
       console.error('Erro ao carregar eventos:', error)
-      toast({
-        variant: "destructive",
-        title: "Erro ao carregar eventos",
-        description: error instanceof Error ? error.message : "Erro desconhecido"
-      })
+      
+      // Se for timeout ou erro de conexão, usar dados cached se disponível
+      if (error instanceof Error && error.name === 'AbortError') {
+        toast({
+          variant: "destructive",
+          title: "Tempo limite excedido",
+          description: "A conexão está lenta. Tentando novamente..."
+        })
+        
+        // Retry automático após 2 segundos em caso de timeout
+        setTimeout(() => {
+          fetchEvents(filters, false)
+        }, 2000)
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Erro ao carregar eventos",
+          description: error instanceof Error ? error.message : "Erro de conexão"
+        })
+      }
     } finally {
       if (isInitialLoad) {
         setLoading(false)

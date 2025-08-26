@@ -54,36 +54,39 @@ export function EventFilters({
     const fetchCategories = async () => {
       try {
         setLoadingCategories(true)
-        const response = await fetch('/api/categories')
+        
+        // Timeout para evitar travamento
+        const controller = new AbortController()
+        const timeoutId = setTimeout(() => controller.abort(), 10000) // 10s timeout
+        
+        const response = await fetch('/api/categories', {
+          signal: controller.signal,
+          headers: {
+            'Cache-Control': 'no-cache',
+          }
+        })
+        
+        clearTimeout(timeoutId)
+        
         if (response.ok) {
           const data = await response.json()
           setCategories(data || [])
         } else {
-          console.error('Erro ao buscar categorias')
-          // Fallback para categorias padrão
-          setCategories([
-            { id: '1', nome: 'Robótica' },
-            { id: '2', nome: 'Inteligência Artificial' },
-            { id: '3', nome: 'Games' },
-            { id: '4', nome: 'Informática' },
-            { id: '5', nome: 'Design' },
-            { id: '6', nome: 'Programação' },
-            { id: '7', nome: 'Impressão 3D' },
-            { id: '8', nome: 'Eletrônica' }
-          ])
+          console.error('Erro ao buscar categorias - Status:', response.status)
+          throw new Error(`HTTP ${response.status}`)
         }
       } catch (error) {
         console.error('Erro ao buscar categorias:', error)
-        // Fallback para categorias padrão
+        // Fallback para categorias padrão sempre
         setCategories([
-          { id: '1', nome: 'Robótica' },
-          { id: '2', nome: 'Inteligência Artificial' },
-          { id: '3', nome: 'Games' },
-          { id: '4', nome: 'Informática' },
-          { id: '5', nome: 'Design' },
-          { id: '6', nome: 'Programação' },
-          { id: '7', nome: 'Impressão 3D' },
-          { id: '8', nome: 'Eletrônica' }
+          { id: '550e8400-e29b-41d4-a716-446655440001', nome: 'Robótica' },
+          { id: '63425cf3-afde-4744-abcb-8e09bb06f237', nome: 'Inteligência Artificial' },
+          { id: '550e8400-e29b-41d4-a716-446655440003', nome: 'Games' },
+          { id: '550e8400-e29b-41d4-a716-446655440004', nome: 'Informática' },
+          { id: '550e8400-e29b-41d4-a716-446655440005', nome: 'Design' },
+          { id: '550e8400-e29b-41d4-a716-446655440006', nome: 'Programação' },
+          { id: '550e8400-e29b-41d4-a716-446655440002', nome: 'Impressão 3D' },
+          { id: '550e8400-e29b-41d4-a716-446655440008', nome: 'Eletrônica' }
         ])
       } finally {
         setLoadingCategories(false)
@@ -92,6 +95,7 @@ export function EventFilters({
 
     fetchCategories()
   }, [])
+
   return (
     <div className="flex flex-col space-y-4">
       <div className="flex-1">
