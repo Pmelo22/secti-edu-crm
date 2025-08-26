@@ -2,16 +2,29 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useAuth } from "@/hooks/use-auth"
+import { toast } from "@/hooks/use-toast"
 import {
   BarChart3,
   Calendar,
   List,
   Users,
   FileText,
-  Plus
+  Plus,
+  LogOut,
+  User,
+  Settings
 } from "lucide-react"
 
 const navigation = [
@@ -53,6 +66,41 @@ interface MainNavigationProps {
 
 export function MainNavigation({ className }: MainNavigationProps) {
   const pathname = usePathname()
+  const router = useRouter()
+  const { user, logout } = useAuth()
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+      toast({
+        title: "Logout realizado",
+        description: "Você foi desconectado com sucesso",
+        variant: "default"
+      })
+      router.push('/login')
+    } catch (error) {
+      toast({
+        title: "Erro no logout",
+        description: "Ocorreu um erro ao sair",
+        variant: "destructive"
+      })
+    }
+  }
+
+  // Se não há usuário logado, não renderizar navegação
+  if (!user) {
+    return null
+  }
+
+  // Gerar iniciais do usuário
+  const getInitials = (nome: string) => {
+    return nome
+      .split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2)
+  }
 
   return (
     <nav className={cn("bg-white border-b border-gray-200 shadow-sm", className)}>
@@ -112,11 +160,46 @@ export function MainNavigation({ className }: MainNavigationProps) {
           {/* Action Buttons - Right side */}
           <div className="flex items-center">
             {/* User Avatar/Profile */}
-            <div className="flex items-center space-x-2">
-              <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center border shadow-sm">
-                <span className="text-sm font-semibold text-gray-700">MA</span>
-              </div>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-9 w-9 rounded-xl p-0">
+                  <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border shadow-sm hover:shadow-md transition-shadow">
+                    <span className="text-sm font-semibold text-blue-700">
+                      {getInitials(user.nome)}
+                    </span>
+                  </div>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-64" align="end" forceMount>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">{user.nome}</p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {user.cargo}
+                    </p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      @{user.username}
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/equipe" className="cursor-pointer">
+                    <User className="mr-2 h-4 w-4" />
+                    Meu Perfil
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Settings className="mr-2 h-4 w-4" />
+                  Configurações
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="text-red-600 cursor-pointer">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
@@ -131,6 +214,12 @@ interface MobileNavigationProps {
 
 export function MobileNavigation({ className }: MobileNavigationProps) {
   const pathname = usePathname()
+  const { user } = useAuth()
+
+  // Se não há usuário logado, não renderizar navegação
+  if (!user) {
+    return null
+  }
 
   return (
     <div className={cn("md:hidden border-t bg-background", className)}>
