@@ -4,6 +4,8 @@ import { GeistMono } from 'geist/font/mono'
 import './globals.css'
 import { Toaster } from "@/components/ui/toaster"
 import { MainNavigation, MobileNavigation } from "@/components/navigation/main-navigation"
+import { AuthProvider } from "@/hooks/use-auth"
+import { RouteGuard } from "@/components/auth/route-guard"
 
 export function generateMetadata(): Metadata {
   return {
@@ -56,18 +58,22 @@ export default function RootLayout({
         <link rel="preconnect" href="//unpkg.com" crossOrigin="anonymous" />
       </head>
       <body className={`${GeistSans.className} antialiased`}>
-        <div className="min-h-screen flex flex-col">
-          {/* Navegação principal */}
-          <MainNavigation />
-          
-          {/* Conteúdo principal com padding bottom para navegação mobile */}
-          <main className="flex-1 bg-background pb-20 md:pb-0">
-            {children}
-          </main>
-          
-          {/* Navegação mobile (bottom) - fixa */}
-          <MobileNavigation />
-        </div>
+        <AuthProvider>
+          <RouteGuard>
+            <div className="min-h-screen flex flex-col">
+              {/* Navegação principal */}
+              <MainNavigation />
+              
+              {/* Conteúdo principal com padding bottom para navegação mobile */}
+              <main className="flex-1 bg-background pb-20 md:pb-0">
+                {children}
+              </main>
+              
+              {/* Navegação mobile (bottom) - fixa */}
+              <MobileNavigation />
+            </div>
+          </RouteGuard>
+        </AuthProvider>
         
         <Toaster />
       </body>
