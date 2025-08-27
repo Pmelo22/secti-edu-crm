@@ -15,7 +15,7 @@ import { User as UserType } from "@/lib/types/auth"
 import { AuthService } from "@/lib/auth/auth-service"
 import { useAuth } from "@/hooks/use-auth"
 import { motion } from "framer-motion"
-import { useToast } from "@/hooks/use-toast"
+import { NotificationService } from "@/lib/notifications/notification-service"
 
 export default function EquipePage() {
   const [usuarios, setUsuarios] = useState<UserType[]>([])
@@ -26,7 +26,6 @@ export default function EquipePage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<UserType | null>(null)
   const { user: currentUser } = useAuth()
-  const { toast } = useToast()
 
   // Carregar usuários
   useEffect(() => {
@@ -38,18 +37,14 @@ export default function EquipePage() {
         setFilteredUsuarios(data)
       } catch (error) {
         console.error('Erro ao carregar usuários:', error)
-        toast({
-          title: "Erro",
-          description: "Não foi possível carregar a equipe.",
-          variant: "destructive",
-        })
+        NotificationService.data.loadError('equipe')
       } finally {
         setIsLoading(false)
       }
     }
 
     loadUsuarios()
-  }, [toast])
+  }, [])
 
   // Filtrar usuários
   useEffect(() => {
@@ -81,35 +76,34 @@ export default function EquipePage() {
   }, [usuarios, searchTerm, cargoFilter])
 
   const handleAddUser = () => {
-    toast({
-      title: "Funcionalidade em desenvolvimento",
-      description: "A adição de usuários será implementada em breve.",
-    })
+    NotificationService.info(
+      'Funcionalidade em desenvolvimento',
+      'A adição de usuários será implementada em breve.'
+    )
     setIsAddModalOpen(false)
   }
 
   const handleEditUser = (user: UserType) => {
     setEditingUser(user)
-    toast({
-      title: "Funcionalidade em desenvolvimento",
-      description: "A edição de usuários será implementada em breve.",
-    })
+    NotificationService.info(
+      'Funcionalidade em desenvolvimento',
+      'A edição de usuários será implementada em breve.'
+    )
   }
 
   const handleDeleteUser = (user: UserType) => {
     if (user.id === currentUser?.id) {
-      toast({
-        title: "Ação não permitida",
-        description: "Você não pode excluir seu próprio usuário.",
-        variant: "destructive",
-      })
+      NotificationService.warning(
+        'Ação não permitida',
+        'Você não pode excluir seu próprio usuário.'
+      )
       return
     }
 
-    toast({
-      title: "Funcionalidade em desenvolvimento",
-      description: "A exclusão de usuários será implementada em breve.",
-    })
+    NotificationService.info(
+      'Funcionalidade em desenvolvimento',
+      'A exclusão de usuários será implementada em breve.'
+    )
   }
 
   const getInitials = (name: string) => {

@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Upload, FileText, CheckCircle, AlertCircle, Download, MapPin } from 'lucide-react'
-import { useToast } from '@/hooks/use-toast'
+import { NotificationService } from '@/lib/notifications/notification-service'
 
 interface CSVColumn {
   csvColumn: string
@@ -75,7 +75,6 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const [importing, setImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const { toast } = useToast()
 
   const resetState = () => {
     setStep('upload')
@@ -90,11 +89,10 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
     const selectedFile = event.target.files?.[0]
     if (selectedFile) {
       if (!selectedFile.name.toLowerCase().endsWith('.csv')) {
-        toast({
-          title: "Arquivo inválido",
-          description: "Por favor, selecione um arquivo CSV.",
-          variant: "destructive"
-        })
+        NotificationService.warning(
+          'Arquivo inválido',
+          'Por favor, selecione um arquivo CSV.'
+        )
         return
       }
       setFile(selectedFile)
@@ -123,11 +121,7 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
       setStep('mapping')
 
     } catch (error) {
-      toast({
-        title: "Erro na análise",
-        description: error instanceof Error ? error.message : "Erro ao analisar arquivo CSV",
-        variant: "destructive"
-      })
+      NotificationService.events.importError(error instanceof Error ? error.message : 'Erro ao analisar arquivo CSV')
     }
   }
 
@@ -164,25 +158,14 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
       setStep('complete')
 
       if (result.success && result.imported > 0) {
-        toast({
-          title: "Importação concluída",
-          description: `${result.imported} eventos importados com sucesso!`
-        })
+        NotificationService.events.importSuccess(result.imported)
         onImportComplete?.()
       } else if (result.errors?.length > 0) {
-        toast({
-          title: "Importação com erros",
-          description: `${result.imported || 0} eventos importados. Verifique os erros.`,
-          variant: "destructive"
-        })
+        NotificationService.events.importError(`${result.imported || 0} eventos importados. Verifique os erros.`)
       }
 
     } catch (error) {
-      toast({
-        title: "Erro na importação",
-        description: error instanceof Error ? error.message : "Erro ao importar dados",
-        variant: "destructive"
-      })
+      NotificationService.events.importError(error instanceof Error ? error.message : 'Erro ao importar dados')
     } finally {
       setImporting(false)
     }

@@ -33,14 +33,13 @@ import { StatusBadge } from '@/components/badges/event-badges'
 import { EventFormModal } from '@/components/forms/event-form-modal'
 import { Separator } from '@/components/ui/separator'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { useToast } from '@/hooks/use-toast'
+import { NotificationService } from '@/lib/notifications/notification-service'
 
 import { Event } from '@/lib/types/events'
 
 export default function EventoDetalhesPage() {
   const params = useParams()
   const router = useRouter()
-  const { toast } = useToast()
   
   const [event, setEvent] = useState<Event | null>(null)
   const [loading, setLoading] = useState(true)
@@ -103,10 +102,7 @@ export default function EventoDetalhesPage() {
       const result = await response.json()
       
       if (result.success) {
-        toast({
-          title: "Evento excluído com sucesso!",
-          description: `O evento "${event.title}" foi excluído.`
-        })
+        NotificationService.events.deleted(event.title)
         
         // Voltar para a lista de eventos
         router.push('/eventos')
@@ -115,11 +111,7 @@ export default function EventoDetalhesPage() {
       }
     } catch (error) {
       console.error('Erro ao excluir evento:', error)
-      toast({
-        variant: "destructive",
-        title: "Erro ao excluir evento",
-        description: error instanceof Error ? error.message : "Erro desconhecido"
-      })
+      NotificationService.events.error('excluir', error instanceof Error ? error.message : undefined)
     } finally {
       setIsDeleting(false)
     }

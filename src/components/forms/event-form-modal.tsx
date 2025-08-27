@@ -48,6 +48,7 @@ import {
 } from '@/components/ui/select'
 import { StatusBadge } from '@/components/badges/event-badges'
 import { LocationPicker, type LocationPoint } from '@/components/ui/location-picker'
+import { NotificationService } from '@/lib/notifications/notification-service'
 import type { Event } from '@/lib/types/events'
 
 // Schema simples para o modal
@@ -304,13 +305,20 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
         throw new Error(errorData.error || 'Erro ao salvar evento')
       }
 
+      if (event) {
+        NotificationService.events.updated(data.title)
+      } else {
+        NotificationService.events.created(data.title)
+      }
+
       onSuccess?.()
       onOpenChange(false)
       form.reset()
       setSelectedLocation(null)
     } catch (error) {
       console.error('Erro ao salvar evento:', error)
-      alert('Erro ao salvar evento: ' + (error instanceof Error ? error.message : 'Erro desconhecido'))
+      const operation = event ? 'atualizar' : 'criar'
+      NotificationService.events.error(operation, error instanceof Error ? error.message : undefined)
     } finally {
       setIsSubmitting(false)
     }

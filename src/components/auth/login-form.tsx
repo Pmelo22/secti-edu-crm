@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { toast } from '@/hooks/use-toast'
+import { NotificationService } from '@/lib/notifications/notification-service'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
 import Image from 'next/image'
 
@@ -24,11 +24,7 @@ export function LoginForm() {
     e.preventDefault()
     
     if (!username.trim() || !password.trim()) {
-      toast({
-        title: "Erro de validação",
-        description: "Por favor, preencha todos os campos",
-        variant: "destructive"
-      })
+      NotificationService.form.requiredFields()
       return
     }
 
@@ -38,27 +34,18 @@ export function LoginForm() {
       const result = await login(username.trim(), password)
       
       if (result.success) {
-        toast({
-          title: "Login realizado com sucesso!",
-          description: "Bem-vindo ao Sistema SECTI EDU CRM",
-          variant: "default"
-        })
+        NotificationService.auth.loginSuccess(username)
         
         // Redirecionar para dashboard
         router.push('/dashboard')
       } else {
-        toast({
-          title: "Erro no login",
-          description: result.error || "Credenciais inválidas",
-          variant: "destructive"
-        })
+        NotificationService.auth.loginError(result.error)
       }
     } catch (error) {
-      toast({
-        title: "Erro interno",
-        description: "Ocorreu um erro inesperado. Tente novamente.",
-        variant: "destructive"
-      })
+      NotificationService.error(
+        'Erro interno',
+        'Ocorreu um erro inesperado. Tente novamente.'
+      )
     } finally {
       setIsLoading(false)
     }
