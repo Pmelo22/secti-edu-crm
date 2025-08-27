@@ -3,14 +3,12 @@
 import { useState, useEffect } from 'react'
 import { Event } from '@/lib/types/events'
 import { EventsService, SearchFilters } from './events-service'
-import { useToast } from '@/hooks/use-toast'
+import { NotificationService } from '@/lib/notifications/notification-service'
 
 export function useEvents() {
   const [events, setEvents] = useState<Event[]>([])
   const [loading, setLoading] = useState(true)
   const [cities, setCities] = useState<string[]>([])
-  
-  const { toast } = useToast()
 
   const fetchEvents = async (filters: SearchFilters = {}, isInitialLoad = false) => {
     try {
@@ -34,22 +32,14 @@ export function useEvents() {
       
       // Se for timeout ou erro de conexão, usar dados cached se disponível
       if (error instanceof Error && error.name === 'AbortError') {
-        toast({
-          variant: "destructive",
-          title: "Tempo limite excedido",
-          description: "A conexão está lenta. Tentando novamente..."
-        })
+        NotificationService.network.timeout()
         
         // Retry automático após 2 segundos em caso de timeout
         setTimeout(() => {
           fetchEvents(filters, false)
         }, 2000)
       } else {
-        toast({
-          variant: "destructive",
-          title: "Erro ao carregar eventos",
-          description: error instanceof Error ? error.message : "Erro de conexão"
-        })
+        NotificationService.data.loadError('eventos')
       }
     } finally {
       if (isInitialLoad) {
@@ -85,10 +75,7 @@ export function useEvents() {
 
       const result = await EventsService.createEvent(eventData)
       
-      toast({
-        title: "Evento criado com sucesso!",
-        description: `O evento "${data.title}" foi criado.`
-      })
+      NotificationService.events.created(data.title)
       
       // Recarregar eventos
       await fetchEvents({}, false)
@@ -96,11 +83,7 @@ export function useEvents() {
       return result
     } catch (error) {
       console.error('Erro ao criar evento:', error)
-      toast({
-        variant: "destructive",
-        title: "Erro ao criar evento",
-        description: error instanceof Error ? error.message : "Erro desconhecido"
-      })
+      NotificationService.events.error('criar', error instanceof Error ? error.message : undefined)
       throw error
     }
   }

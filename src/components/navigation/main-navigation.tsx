@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/hooks/use-auth"
-import { toast } from "@/hooks/use-toast"
+import { NotificationService } from "@/lib/notifications/notification-service"
 import {
   BarChart3,
   Calendar,
@@ -72,18 +72,13 @@ export function MainNavigation({ className }: MainNavigationProps) {
   const handleLogout = async () => {
     try {
       await logout()
-      toast({
-        title: "Logout realizado",
-        description: "Você foi desconectado com sucesso",
-        variant: "default"
-      })
+      NotificationService.auth.logoutSuccess()
       router.push('/login')
     } catch (error) {
-      toast({
-        title: "Erro no logout",
-        description: "Ocorreu um erro ao sair",
-        variant: "destructive"
-      })
+      NotificationService.error(
+        'Erro no logout',
+        'Ocorreu um erro ao sair'
+      )
     }
   }
 

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import './globals.css'
-import { Toaster } from "@/components/ui/toaster"
+import { Toaster } from 'sonner'
 import { MainNavigation, MobileNavigation } from "@/components/navigation/main-navigation"
 import { AuthProvider } from "@/hooks/use-auth"
 import { RouteGuard } from "@/components/auth/route-guard"
@@ -75,7 +75,14 @@ export default function RootLayout({
           </RouteGuard>
         </AuthProvider>
         
-        <Toaster />
+        <Toaster 
+          position="top-right"
+          richColors
+          expand
+          visibleToasts={5}
+          duration={4000}
+          closeButton
+        />
       </body>
     </html>
   )
