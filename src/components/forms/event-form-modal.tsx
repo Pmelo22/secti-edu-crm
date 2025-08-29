@@ -69,6 +69,8 @@ const simpleEventSchema = z.object({
   certificate_available: z.boolean().default(true),
   start_date: z.string(),
   end_date: z.string(),
+  hora_inicio: z.string().optional(),
+  hora_fim: z.string().optional(),
   price: z.number().min(0).default(0),
   is_online: z.boolean().default(false),
   latitude: z.number().optional(),
@@ -81,6 +83,18 @@ const simpleEventSchema = z.object({
 }, {
   message: "Data de início deve ser anterior à data de fim",
   path: ["end_date"]
+}).refine((data) => {
+  if (data.hora_inicio && data.hora_fim) {
+    const [startHour, startMin] = data.hora_inicio.split(':').map(Number)
+    const [endHour, endMin] = data.hora_fim.split(':').map(Number)
+    const startMinutes = startHour * 60 + startMin
+    const endMinutes = endHour * 60 + endMin
+    return startMinutes < endMinutes
+  }
+  return true
+}, {
+  message: "Horário de início deve ser anterior ao horário de fim",
+  path: ["hora_fim"]
 })
 
 type SimpleEventFormData = z.infer<typeof simpleEventSchema>
@@ -166,6 +180,8 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
       certificate_available: true,
       start_date: '',
       end_date: '',
+      hora_inicio: '',
+      hora_fim: '',
       price: 0,
       is_online: false,
       latitude: undefined,
@@ -239,6 +255,8 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
         certificate_available: event.certificate_available || true,
         start_date: event.start_date || '',
         end_date: event.end_date || '',
+        hora_inicio: (event as any).hora_inicio || '',
+        hora_fim: (event as any).hora_fim || '',
         price: (event as any).price || 0,
         is_online: (event as any).is_online || false
       })
@@ -544,10 +562,10 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                     name="start_date"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Início</FormLabel>
+                        <FormLabel>Data de Início</FormLabel>
                         <FormControl>
                           <Input 
-                            type="datetime-local" 
+                            type="date" 
                             {...field} 
                           />
                         </FormControl>
@@ -561,10 +579,46 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                     name="end_date"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Fim</FormLabel>
+                        <FormLabel>Data de Fim</FormLabel>
                         <FormControl>
                           <Input 
-                            type="datetime-local" 
+                            type="date" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="hora_inicio"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Horário de Início</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="time" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="hora_fim"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Horário de Fim</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="time" 
                             {...field} 
                           />
                         </FormControl>

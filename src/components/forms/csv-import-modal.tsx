@@ -40,6 +40,8 @@ const AVAILABLE_COLUMNS = [
   { value: 'description', label: 'Descrição' },
   { value: 'start_date', label: 'Data de Início' },
   { value: 'end_date', label: 'Data de Fim' },
+  { value: 'hora_inicio', label: 'Horário de Início' },
+  { value: 'hora_fim', label: 'Horário de Fim' },
   { value: 'turno', label: 'Turno (Manhã/Tarde/Noite)' },
   { value: 'cidade', label: 'Cidade' },
   { value: 'local_texto', label: 'Local' },
@@ -174,7 +176,7 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
   const downloadTemplate = () => {
     const headers = AVAILABLE_COLUMNS.map(col => col.label).join(',')
     const sampleData = [
-      '"Workshop de React", "React Básico", "Aprenda os fundamentos do React", "25/08/2025", "25/08/2025", "Manhã", "São Luís", "Auditório Principal", "Presencial", "Desenvolvedores", "30", "8", "João Silva", "joao@exemplo.com", "0", "Confirmado", "Ensinar React", "Demanda do mercado", "Aulas práticas", "Projeto final", "Profissionais capacitados", "65000-000", "123", "Centro", "MA", "Não", "", "Sim", "Curso introdutório"'
+      '"Workshop de React", "React Básico", "Aprenda os fundamentos do React", "25/08/2025", "25/08/2025", "09:00", "17:00", "Manhã", "São Luís", "Auditório Principal", "Presencial", "Desenvolvedores", "30", "8", "João Silva", "joao@exemplo.com", "0", "Confirmado", "Ensinar React", "Demanda do mercado", "Aulas práticas", "Projeto final", "Profissionais capacitados", "65000-000", "123", "Centro", "MA", "Não", "", "Sim", "Curso introdutório"'
     ].join('\n')
     
     const csvContent = headers + '\n' + sampleData
@@ -263,6 +265,7 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
                     <li>• Exporte sua planilha do Google Sheets como CSV</li>
                     <li>• Use a primeira linha para cabeçalhos</li>
                     <li>• Datas no formato DD/MM/AAAA</li>
+                    <li>• Horários no formato HH:MM (24h), ex: 09:00, 14:30</li>
                     <li>• Turno: Manhã, Tarde ou Noite</li>
                     <li>• Status: Confirmado, Pendente, Cancelado, etc.</li>
                   </ul>

@@ -3,37 +3,19 @@
 import React, { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useParams, useRouter } from 'next/navigation'
-import { format } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 import { 
-  Calendar, 
-  Clock, 
-  MapPin, 
-  Users, 
-  Mail, 
-  User, 
-  DollarSign, 
-  Award, 
-  Globe, 
-  FileText, 
   ArrowLeft, 
-  Edit, 
-  Trash2,
-  AlertCircle,
-  Check,
-  X,
-  ExternalLink,
-  Download
+  AlertCircle
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/badges/event-badges'
 import { EventFormModal } from '@/components/forms/event-form-modal'
-import { Separator } from '@/components/ui/separator'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { NotificationService } from '@/lib/notifications/notification-service'
+import { EventInfoCard } from '@/components/eventos/event-info-card'
+import { EventLocationCard } from '@/components/eventos/event-location-card'
+import { EventTeamCard } from '@/components/eventos/event-team-card'
+import { EventActionsCard } from '@/components/eventos/event-actions-card'
 
 import { Event } from '@/lib/types/events'
 
@@ -45,7 +27,6 @@ export default function EventoDetalhesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     if (params.id) {
@@ -82,71 +63,9 @@ export default function EventoDetalhesPage() {
     }
   }
 
-  const handleDeleteEvent = async () => {
-    if (!event || !confirm('Tem certeza que deseja excluir este evento? Esta ação não pode ser desfeita.')) {
-      return
-    }
-
-    try {
-      setIsDeleting(true)
-
-      const response = await fetch(`/api/events/${event.id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Erro ao excluir evento')
-      }
-
-      const result = await response.json()
-      
-      if (result.success) {
-        NotificationService.events.deleted(event.title)
-        
-        // Voltar para a lista de eventos
-        router.push('/eventos')
-      } else {
-        throw new Error(result.error || 'Erro ao excluir evento')
-      }
-    } catch (error) {
-      console.error('Erro ao excluir evento:', error)
-      NotificationService.events.error('excluir', error instanceof Error ? error.message : undefined)
-    } finally {
-      setIsDeleting(false)
-    }
-  }
-
-  const formatTurno = (turno: string) => {
-    switch (turno) {
-      case 'MATUTINO':
-      case 'MANHÃ':
-        return 'Manhã (06:00 - 12:00)'
-      case 'VESPERTINO':
-      case 'TARDE':
-        return 'Tarde (12:00 - 18:00)'
-      case 'NOTURNO':
-      case 'NOITE':
-        return 'Noite (18:00 - 24:00)'
-      default:
-        return turno
-    }
-  }
-
-  const formatEventType = (type: string) => {
-    switch (type) {
-      case 'CAPACITACAO':
-        return 'Capacitação'
-      case 'WORKSHOP':
-        return 'Workshop'
-      case 'PALESTRA':
-        return 'Palestra'
-      case 'CURSO':
-        return 'Curso'
-      case 'SEMINARIO':
-        return 'Seminário'
-      default:
-        return type
+  const handleEventUpdated = () => {
+    if (event) {
+      fetchEvent(event.id)
     }
   }
 
@@ -190,29 +109,6 @@ export default function EventoDetalhesPage() {
           <ArrowLeft className="h-4 w-4" />
           <span>Voltar</span>
         </Button>
-
-        <div className="flex items-center space-x-2">
-          <Button
-            variant="outline"
-            onClick={() => setIsEditModalOpen(true)}
-            disabled={isDeleting}
-          >
-            <Edit className="h-4 w-4 mr-2" />
-            Editar
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={handleDeleteEvent}
-            disabled={isDeleting}
-          >
-            {isDeleting ? (
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-            ) : (
-              <Trash2 className="h-4 w-4 mr-2" />
-            )}
-            Excluir
-          </Button>
-        </div>
       </div>
 
       {/* Título e Status */}
@@ -223,79 +119,31 @@ export default function EventoDetalhesPage() {
       >
         <div className="flex flex-col md:flex-row md:items-start md:justify-between space-y-4 md:space-y-0">
           <div className="flex-1">
-            <h1 className="text-4xl font-bold tracking-tight">{event.title}</h1>
-            {event.nome_popular && (
-              <p className="text-xl text-muted-foreground mt-2">{event.nome_popular}</p>
+            <h1 className="text-4xl font-bold tracking-tight">{event.titulo || event.title}</h1>
+            {(event.subtitulo || event.nome_popular) && (
+              <p className="text-xl text-muted-foreground mt-2">{event.subtitulo || event.nome_popular}</p>
             )}
           </div>
           <StatusBadge status={event.status} className="text-lg px-4 py-2" />
         </div>
 
-        {event.description && (
+        {(event.descricao || event.description) && (
           <p className="text-lg text-muted-foreground leading-relaxed">
-            {event.description}
+            {event.descricao || event.description}
           </p>
         )}
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Coluna Principal */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Informações Básicas */}
+        <div className="space-y-6">
+          {/* Informações do Evento */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Calendar className="h-5 w-5" />
-                  <span>Informações do Evento</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="flex items-center space-x-3">
-                    <Calendar className="h-5 w-5 text-blue-500" />
-                    <div>
-                      <p className="font-medium">Data de Início</p>
-                      <p className="text-muted-foreground">
-                        {format(new Date(event.start_date), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-3">
-                    <Calendar className="h-5 w-5 text-red-500" />
-                    <div>
-                      <p className="font-medium">Data de Término</p>
-                      <p className="text-muted-foreground">
-                        {format(new Date(event.end_date), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
-                      </p>
-                    </div>
-                  </div>
-
-                  {event.turno && (
-                    <div className="flex items-center space-x-3">
-                      <Clock className="h-5 w-5 text-orange-500" />
-                      <div>
-                        <p className="font-medium">Turno</p>
-                        <p className="text-muted-foreground">{formatTurno(event.turno)}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center space-x-3">
-                    <FileText className="h-5 w-5 text-purple-500" />
-                    <div>
-                      <p className="font-medium">Tipo de Evento</p>
-                      <p className="text-muted-foreground">{formatEventType(event.event_type)}</p>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <EventInfoCard event={event} />
           </motion.div>
 
           {/* Localização */}
@@ -304,268 +152,36 @@ export default function EventoDetalhesPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <MapPin className="h-5 w-5" />
-                  <span>Localização</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {event.cidade && (
-                    <div className="flex items-center space-x-3">
-                      <MapPin className="h-5 w-5 text-green-500" />
-                      <div>
-                        <p className="font-medium">Cidade</p>
-                        <p className="text-muted-foreground">{event.cidade}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {event.local_texto && (
-                    <div className="flex items-center space-x-3">
-                      <MapPin className="h-5 w-5 text-blue-500" />
-                      <div>
-                        <p className="font-medium">Local</p>
-                        <p className="text-muted-foreground">{event.local_texto}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center space-x-3">
-                    <Globe className="h-5 w-5 text-purple-500" />
-                    <div>
-                      <p className="font-medium">Modalidade</p>
-                      <p className="text-muted-foreground">
-                        {event.is_online ? 'Online' : 'Presencial'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {event.is_online && event.online_link && (
-                    <div className="flex items-center space-x-3">
-                      <ExternalLink className="h-5 w-5 text-indigo-500" />
-                      <div>
-                        <p className="font-medium">Link Online</p>
-                        <a 
-                          href={event.online_link} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline"
-                        >
-                          Acessar evento
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {event.local_texto && (
-                  <div className="mt-4 p-3 bg-muted rounded-lg">
-                    <p className="text-sm text-muted-foreground">{event.local_texto}</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <EventLocationCard event={event} />
           </motion.div>
 
-          {/* Equipe Responsável */}
-          {event.event_equipe && event.event_equipe.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2">
-                    <Users className="h-5 w-5" />
-                    <span>Equipe Responsável</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {event.event_equipe.map((member) => (
-                      <div key={member.equipe_id} className="flex items-center space-x-3">
-                        <Avatar>
-                          <AvatarImage src={member.equipe?.avatar_url ?? undefined} />
-                          <AvatarFallback>
-                            {member.equipe?.nome?.charAt(0) || 'U'}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium">{member.equipe?.nome}</p>
-                          <p className="text-sm text-muted-foreground">{member.papel}</p>
-                          {member.equipe?.funcao && (
-                            <p className="text-xs text-muted-foreground">{member.equipe.funcao}</p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
-
-          {/* Notas Adicionais */}
-          {event.notas && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2">
-                    <FileText className="h-5 w-5" />
-                    <span>Informações Adicionais</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground leading-relaxed">{event.notas}</p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
+          {/* Equipe do Evento */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <EventTeamCard 
+              eventId={event.id} 
+              canEdit={true}
+            />
+          </motion.div>
         </div>
 
-        {/* Sidebar */}
+        {/* Coluna Lateral */}
         <div className="space-y-6">
-          {/* Detalhes Rápidos */}
+          {/* Ações */}
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card>
-              <CardHeader>
-                <CardTitle>Detalhes Rápidos</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {event.max_participants && (
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center space-x-2">
-                      <Users className="h-4 w-4" />
-                      <span>Vagas</span>
-                    </span>
-                    <Badge variant="secondary">{event.max_participants}</Badge>
-                  </div>
-                )}
-
-                {event.price !== null && event.price !== undefined && (
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center space-x-2">
-                      <DollarSign className="h-4 w-4" />
-                      <span>Preço</span>
-                    </span>
-                    <Badge variant={event.price === 0 ? "secondary" : "default"}>
-                      {event.price === 0 ? 'Gratuito' : `R$ ${event.price.toFixed(2)}`}
-                    </Badge>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center space-x-2">
-                    <Award className="h-4 w-4" />
-                    <span>Certificado</span>
-                  </span>
-                  <Badge variant={event.certificate_available ? "default" : "secondary"}>
-                    {event.certificate_available ? (
-                      <Check className="h-3 w-3 mr-1" />
-                    ) : (
-                      <X className="h-3 w-3 mr-1" />
-                    )}
-                    {event.certificate_available ? 'Disponível' : 'Não disponível'}
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Categoria */}
-          {event.category && (
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle>Categoria</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Badge 
-                    variant="secondary" 
-                    style={{ 
-                      backgroundColor: event.category.cor + '20', 
-                      color: event.category.cor 
-                    }}
-                    className="text-sm px-3 py-1"
-                  >
-                    {event.category.nome}
-                  </Badge>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
-
-          {/* Instrutor */}
-          {(event.instructor_name || event.instructor_email) && (
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.3 }}
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle>Instrutor</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {event.instructor_name && (
-                    <div className="flex items-center space-x-2">
-                      <User className="h-4 w-4" />
-                      <span>{event.instructor_name}</span>
-                    </div>
-                  )}
-                  {event.instructor_email && (
-                    <div className="flex items-center space-x-2">
-                      <Mail className="h-4 w-4" />
-                      <a 
-                        href={`mailto:${event.instructor_email}`}
-                        className="text-blue-600 hover:underline"
-                      >
-                        {event.instructor_email}
-                      </a>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
-
-          {/* Ações */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle>Ações</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start">
-                  <Download className="h-4 w-4 mr-2" />
-                  Exportar Detalhes
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  <Calendar className="h-4 w-4 mr-2" />
-                  Adicionar ao Calendário
-                </Button>
-              </CardContent>
-            </Card>
+            <EventActionsCard 
+              event={event}
+              canEdit={true}
+              canDelete={true}
+              onEventUpdated={handleEventUpdated}
+            />
           </motion.div>
         </div>
       </div>
@@ -577,7 +193,7 @@ export default function EventoDetalhesPage() {
         event={event}
         onSuccess={() => {
           setIsEditModalOpen(false)
-          fetchEvent(event.id)
+          handleEventUpdated()
         }}
       />
     </div>
