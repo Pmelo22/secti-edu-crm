@@ -321,13 +321,34 @@ export async function getWeeklyEvents(): Promise<Event[]> {
   try {
     const supabase = createClient()
     
-    const today = new Date()
-    const startOfWeek = new Date(today)
-    startOfWeek.setDate(today.getDate() - today.getDay()) // Start of week (Sunday)
+    // Usar fuso horário de Fortaleza para calcular a semana
+    const timeZone = 'America/Fortaleza'
+    const now = new Date()
+    
+    // Obter data atual no fuso de Fortaleza
+    const currentDate = new Intl.DateTimeFormat('pt-BR', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(now)
+    
+    const [day, month, year] = currentDate.split('/')
+    const dateInFortaleza = new Date(`${year}-${month}-${day}T00:00:00`)
+    
+    // Calcular início da semana (segunda-feira)
+    const dayOfWeek = dateInFortaleza.getDay()
+    const startOfWeek = new Date(dateInFortaleza)
+    const daysToSubtract = dayOfWeek === 0 ? 6 : dayOfWeek - 1 // Se domingo (0), subtrair 6; senão subtrair (dayOfWeek - 1)
+    startOfWeek.setDate(dateInFortaleza.getDate() - daysToSubtract)
     startOfWeek.setHours(0, 0, 0, 0)
     
+    // Calcular fim da semana (domingo)
     const endOfWeek = new Date(startOfWeek)
-    endOfWeek.setDate(startOfWeek.getDate() + 7) // End of week
+    endOfWeek.setDate(startOfWeek.getDate() + 6)
+    endOfWeek.setHours(23, 59, 59, 999)
+
+    console.log(`📅 Buscando eventos da semana: ${startOfWeek.toISOString()} até ${endOfWeek.toISOString()}`)
 
     const { data, error } = await supabase
       .from("events")
@@ -341,16 +362,20 @@ export async function getWeeklyEvents(): Promise<Event[]> {
         )
       `)
       .gte("start_date", startOfWeek.toISOString())
-      .lt("start_date", endOfWeek.toISOString())
-      // .eq("status", "CONFIRMADO") // Removido filtro de status para mostrar todos os eventos
+      .lte("start_date", endOfWeek.toISOString())
       .order("start_date", { ascending: true })
 
     if (error || !data) {
-      return mockEvents
+      console.log("Usando eventos mock para a semana")
+      // Filtrar eventos mock para a semana atual
+      return mockEvents.filter(event => {
+        const eventDate = new Date(event.start_date)
+        return eventDate >= startOfWeek && eventDate <= endOfWeek
+      })
     }
 
     // Transform data to match Event interface
-    return data.map((event: any) => ({
+    const weeklyEvents = data.map((event: any) => ({
       id: event.id,
       title: event.title,
       nome_popular: event.nome_popular,
@@ -361,7 +386,7 @@ export async function getWeeklyEvents(): Promise<Event[]> {
       turno: event.turno,
       cidade: event.cidade,
       local_texto: event.local_texto,
-      location: event.local_texto, // Adicionando propriedade location
+      location: event.local_texto,
       is_online: event.is_online || false,
       online_link: event.online_link,
       max_participants: event.max_participants,
@@ -381,9 +406,27 @@ export async function getWeeklyEvents(): Promise<Event[]> {
         icone: event.categorias.icone
       } : null
     }))
+
+    console.log(`📅 Encontrados ${weeklyEvents.length} eventos na semana atual`)
+    return weeklyEvents
   } catch (error) {
     console.error("Error fetching weekly events:", error)
-    return mockEvents
+    // Em caso de erro, filtrar eventos mock para a semana atual
+    const now = new Date()
+    const startOfWeek = new Date(now)
+    const dayOfWeek = now.getDay()
+    const daysToSubtract = dayOfWeek === 0 ? 6 : dayOfWeek - 1
+    startOfWeek.setDate(now.getDate() - daysToSubtract)
+    startOfWeek.setHours(0, 0, 0, 0)
+    
+    const endOfWeek = new Date(startOfWeek)
+    endOfWeek.setDate(startOfWeek.getDate() + 6)
+    endOfWeek.setHours(23, 59, 59, 999)
+    
+    return mockEvents.filter(event => {
+      const eventDate = new Date(event.start_date)
+      return eventDate >= startOfWeek && eventDate <= endOfWeek
+    })
   }
 }
 
