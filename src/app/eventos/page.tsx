@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react'
-import { EventFormModal } from '@/components/forms/event-form-modal'
+import { EventFormModal } from '@/components/eventos/forms/event-form-modal'
 import { 
   EventHeader, 
   EventFilters, 

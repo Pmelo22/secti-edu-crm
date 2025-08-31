@@ -1,8 +1,7 @@
 "use client"
 
 import React, { useState, useCallback, useEffect, useRef } from 'react'
-import { MapPin, Search } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { MapPin } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -42,8 +41,6 @@ export function LocationPicker({
   const map = useRef<any>(null)
   const marker = useRef<any>(null)
   const [selectedLocation, setSelectedLocation] = useState<LocationPoint | null>(value || null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
   const [mapLibreLoaded, setMapLibreLoaded] = useState(false)
   const [mapError, setMapError] = useState(false)
 
@@ -201,38 +198,9 @@ export function LocationPicker({
     addSelectedMarker(location)
   }, [onChange, addSelectedMarker])
 
-  const handleSearchLocation = async () => {
-    if (!searchQuery.trim()) return
-    
-    setIsLoading(true)
-    // Aqui poderia implementar busca via API de geocoding se necessário
-    setIsLoading(false)
-  }
-
   return (
     <div className={className}>
       <div className="space-y-4">
-        {/* Busca de localização */}
-        <div className="space-y-2">
-          <Label>Buscar localização</Label>
-          <div className="flex gap-2">
-            <Input
-              placeholder="Digite o endereço ou nome do local..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSearchLocation()}
-            />
-            <Button 
-              variant="outline" 
-              size="icon"
-              onClick={handleSearchLocation}
-              disabled={isLoading}
-            >
-              <Search className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
         {/* Mapa Real */}
         <div className="relative h-64 w-full rounded-2xl overflow-hidden border-2 border-gray-100 shadow-lg">
           {!mapLibreLoaded && !mapError && (

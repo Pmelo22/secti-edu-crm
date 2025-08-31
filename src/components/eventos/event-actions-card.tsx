@@ -44,7 +44,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { GoogleDriveService } from "@/lib/services/google-drive-service"
 import { MeetingService } from "@/lib/services/meeting-service"
-import { EventFormModal } from "@/components/forms/event-form-modal"
+import { EventFormModal } from "@/components/eventos/forms/event-form-modal"
 
 interface EventActionsCardProps {
   event: Event
@@ -201,70 +201,63 @@ export function EventActionsCard({
           <span>Administração</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Ações principais */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Editar evento */}
-          {canEdit && (
+      <CardContent className="space-y-8">
+        {/* Seção: Ações principais */}
+        <section>
+          <h4 className="text-sm font-semibold mb-3">Ações principais</h4>
+          <div className="flex flex-wrap gap-3">
+            {canEdit && (
+              <Button 
+                variant="outline" 
+                onClick={() => setIsEditModalOpen(true)}
+              >
+                <Edit className="h-4 w-4 mr-2" />
+                Editar Evento
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link href={`/eventos/${event.id}/participantes`}>
+                <Users className="h-4 w-4 mr-2" />
+                Participantes
+              </Link>
+            </Button>
             <Button 
               variant="outline" 
-              onClick={() => setIsEditModalOpen(true)}
+              onClick={handleCreateDriveFolder}
+              disabled={isCreatingFolder}
             >
-              <Edit className="h-4 w-4 mr-2" />
-              Editar Evento
+              <FolderOpen className="h-4 w-4 mr-2" />
+              {event.drive_folder_id ? 'Abrir Pasta' : 'Criar Pasta'}
             </Button>
-          )}
-
-          {/* Gerenciar participantes */}
-          <Button variant="outline" asChild>
-            <Link href={`/eventos/${event.id}/participantes`}>
-              <Users className="h-4 w-4 mr-2" />
-              Participantes
-            </Link>
-          </Button>
-
-          {/* Pasta no Google Drive */}
-          <Button 
-            variant="outline" 
-            onClick={handleCreateDriveFolder}
-            disabled={isCreatingFolder}
-          >
-            <FolderOpen className="h-4 w-4 mr-2" />
-            {event.drive_folder_id ? 'Abrir Pasta' : 'Criar Pasta'}
-          </Button>
-
-          {/* Reunião/Videoconferência */}
-          <Button 
-            variant="outline" 
-            onClick={handleCreateMeeting}
-            disabled={isCreatingMeeting}
-          >
-            <Video className="h-4 w-4 mr-2" />
-            {event.meeting_id ? 'Abrir Reunião' : 'Criar Reunião'}
-          </Button>
-
-          {/* Adicionar ao calendário */}
-          <Button variant="outline" asChild>
-            <a
-              href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.titulo || event.title || 'Evento')}&dates=${(event.data_inicio || event.start_date)?.replace(/-/g, '')}T${event.hora_inicio?.replace(/:/g, '') || '090000'}/${(event.data_fim || event.end_date)?.replace(/-/g, '') || (event.data_inicio || event.start_date)?.replace(/-/g, '')}T${event.hora_fim?.replace(/:/g, '') || '180000'}&details=${encodeURIComponent(event.descricao || event.description || '')}&location=${encodeURIComponent([event.local || event.local_texto, event.endereco, event.cidade, event.estado].filter(Boolean).join(', '))}`}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Button 
+              variant="outline" 
+              onClick={handleCreateMeeting}
+              disabled={isCreatingMeeting}
             >
-              <Calendar className="h-4 w-4 mr-2" />
-              Agendar
-            </a>
-          </Button>
+              <Video className="h-4 w-4 mr-2" />
+              {event.meeting_id ? 'Abrir Reunião' : 'Criar Reunião'}
+            </Button>
+            <Button variant="outline" asChild>
+              <a
+                href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.titulo || event.title || 'Evento')}&dates=${(event.data_inicio || event.start_date)?.replace(/-/g, '')}T${event.hora_inicio?.replace(/:/g, '') || '090000'}/${(event.data_fim || event.end_date)?.replace(/-/g, '') || (event.data_inicio || event.start_date)?.replace(/-/g, '')}T${event.hora_fim?.replace(/:/g, '') || '180000'}&details=${encodeURIComponent(event.descricao || event.description || '')}&location=${encodeURIComponent([event.local || event.local_texto, event.endereco, event.cidade, event.estado].filter(Boolean).join(', '))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Calendar className="h-4 w-4 mr-2" />
+                Agendar
+              </a>
+            </Button>
+            <Button variant="outline" onClick={handleShareEvent}>
+              <Share2 className="h-4 w-4 mr-2" />
+              Compartilhar
+            </Button>
+          </div>
+        </section>
 
-          {/* Compartilhar */}
-          <Button variant="outline" onClick={handleShareEvent}>
-            <Share2 className="h-4 w-4 mr-2" />
-            Compartilhar
-          </Button>
-        </div>
-
-        {/* Ações administrativas */}
+        {/* Seção: Administração */}
         {(canEdit || canDelete) && (
-          <div className="border-t pt-4">
+          <section>
+            <h4 className="text-sm font-semibold mb-3">Administração</h4>
             <div className="flex flex-wrap gap-2">
               {canEdit && (
                 <>
@@ -276,7 +269,6 @@ export function EventActionsCard({
                     <Copy className="h-4 w-4 mr-2" />
                     Duplicar
                   </Button>
-                  
                   <Button 
                     variant="outline" 
                     size="sm" 
@@ -287,7 +279,6 @@ export function EventActionsCard({
                   </Button>
                 </>
               )}
-              
               {canDelete && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -318,35 +309,32 @@ export function EventActionsCard({
                 </AlertDialog>
               )}
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Relatórios e exportação */}
-        <div className="border-t pt-4">
-          <h4 className="text-sm font-medium mb-3 flex items-center">
+        {/* Seção: Relatórios e Exportação */}
+        <section>
+          <h4 className="text-sm font-semibold mb-3 flex items-center">
             <FileText className="h-4 w-4 mr-2" />
             Relatórios e Exportação
           </h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button variant="outline" size="sm" onClick={handleExportReport}>
               <Download className="h-4 w-4 mr-2" />
               Exportar Relatório
             </Button>
-            
             <Button variant="outline" size="sm" asChild>
               <Link href={`/eventos/${event.id}/relatorio`}>
                 <FileText className="h-4 w-4 mr-2" />
                 Ver Relatório
               </Link>
             </Button>
-            
             <Button variant="outline" size="sm" asChild>
               <Link href={`/eventos/${event.id}/presenca`}>
                 <Users className="h-4 w-4 mr-2" />
                 Lista de Presença
               </Link>
             </Button>
-            
             <Button variant="outline" size="sm" asChild>
               <Link href={`/eventos/${event.id}/certificados`}>
                 <FileText className="h-4 w-4 mr-2" />
@@ -354,12 +342,12 @@ export function EventActionsCard({
               </Link>
             </Button>
           </div>
-        </div>
+        </section>
 
-        {/* Links úteis */}
-        <div className="border-t pt-4">
-          <h4 className="text-sm font-medium mb-3">Links Úteis</h4>
-          <div className="space-y-2">
+        {/* Seção: Links úteis */}
+        <section>
+          <h4 className="text-sm font-semibold mb-3">Links Úteis</h4>
+          <div className="flex flex-wrap gap-3">
             {event.link_inscricao && (
               <a
                 href={event.link_inscricao}
@@ -371,7 +359,6 @@ export function EventActionsCard({
                 <span>Página de Inscrição</span>
               </a>
             )}
-            
             {event.link_transmissao && (
               <a
                 href={event.link_transmissao}
@@ -383,7 +370,6 @@ export function EventActionsCard({
                 <span>Transmissão ao Vivo</span>
               </a>
             )}
-            
             {event.link_material && (
               <a
                 href={event.link_material}
@@ -396,7 +382,7 @@ export function EventActionsCard({
               </a>
             )}
           </div>
-        </div>
+        </section>
 
         {/* Modal de Edição */}
         <EventFormModal

@@ -2,7 +2,7 @@
 
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import CSVImportModal from '@/components/forms/csv-import-modal'
+import CSVImportModal from '@/components/eventos/forms/csv-import-modal'
 
 interface EventHeaderProps {
   onCreateEvent: () => void

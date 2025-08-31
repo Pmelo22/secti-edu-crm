@@ -54,18 +54,21 @@ import type { Event } from '@/lib/types/events'
 // Schema simples para o modal
 const simpleEventSchema = z.object({
   title: z.string().min(1, "Título é obrigatório"),
-  nome_popular: z.string().optional(),
   description: z.string().optional(),
   event_type: z.string().default('CAPACITACAO'),
   category_id: z.string().optional(),
   status: z.enum(['PENDENTE', 'CONFIRMADO', 'ADIADO', 'CANCELADO', 'CONCLUIDO']),
   turno: z.enum(['MANHÃ', 'TARDE', 'NOITE']).optional(),
-  max_participants: z.number().min(0).optional(),
-  current_participants: z.number().min(0).optional(),
+  max_participants: z.number().min(0).optional().nullable().or(z.literal('')).transform(val => {
+    if (val === '' || val === undefined || val === null) return null
+    return Number(val)
+  }),
+  current_participants: z.number().min(0).optional().nullable().or(z.literal('')).transform(val => {
+    if (val === '' || val === undefined || val === null) return 0
+    return Number(val)
+  }),
   cidade: z.string().default('São Luís'),
   local_texto: z.string().optional(),
-  instructor_name: z.string().optional(),
-  instructor_email: z.string().optional(),
   certificate_available: z.boolean().default(true),
   start_date: z.string(),
   end_date: z.string(),
@@ -125,7 +128,7 @@ const EVENT_TEMPLATES = [
     data: {
       category_id: 'Informática',
       turno: 'MANHÃ',
-      max_participants: 30
+      max_participants: null
     }
   },
   {
@@ -165,18 +168,15 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
     resolver: zodResolver(simpleEventSchema),
     defaultValues: {
       title: '',
-      nome_popular: '',
       description: '',
       event_type: 'CAPACITACAO',
       category_id: '',
       status: 'PENDENTE',
       turno: 'MANHÃ',
-      max_participants: 30,
+      max_participants: null,
       current_participants: 0,
       cidade: 'São Luís',
       local_texto: '',
-      instructor_name: '',
-      instructor_email: '',
       certificate_available: true,
       start_date: '',
       end_date: '',
@@ -238,23 +238,27 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
   // Preencher formulário quando um evento for passado
   useEffect(() => {
     if (event) {
+      // Formatar datas para o formato esperado pelo input date (YYYY-MM-DD)
+      const formatDateForInput = (dateString: string) => {
+        if (!dateString) return ''
+        const date = new Date(dateString)
+        return date.toISOString().split('T')[0]
+      }
+
       form.reset({
         title: event.title || '',
-        nome_popular: event.nome_popular || '',
         description: event.description || '',
         event_type: (event as any).event_type || 'CAPACITACAO',
         category_id: (event as any).category_id || '',
         status: (event.status as any) || 'PENDENTE',
         turno: (event.turno as any) || 'MANHÃ',
-        max_participants: (event as any).max_participants || 30,
+        max_participants: (event as any).max_participants || null,
         current_participants: (event as any).current_participants || 0,
         cidade: (event as any).cidade || 'São Luís',
         local_texto: (event as any).local_texto || '',
-        instructor_name: event.instructor_name || '',
-        instructor_email: event.instructor_email || '',
         certificate_available: event.certificate_available || true,
-        start_date: event.start_date || '',
-        end_date: event.end_date || '',
+        start_date: formatDateForInput(event.start_date),
+        end_date: formatDateForInput(event.end_date),
         hora_inicio: (event as any).hora_inicio || '',
         hora_fim: (event as any).hora_fim || '',
         price: (event as any).price || 0,
@@ -297,9 +301,11 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
     setIsSubmitting(true)
     
     try {
-      // Preparar dados finais incluindo coordenadas
+      // Preparar dados finais incluindo coordenadas e limpeza de valores vazios
       const finalData = {
         ...data,
+        max_participants: data.max_participants || null,
+        current_participants: data.current_participants || 0,
         latitude: selectedLocation?.lat || null,
         longitude: selectedLocation?.lng || null
       }
@@ -380,26 +386,6 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                           {...field} 
                         />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="nome_popular"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nome Popular</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="Ex: Robótica para Iniciantes" 
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Nome simplificado para divulgação
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -630,16 +616,19 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
                 <FormField
                   control={form.control}
-                  name="instructor_name"
+                  name="local_texto"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nome do Instrutor</FormLabel>
+                      <FormLabel>Nome do Local</FormLabel>
                       <FormControl>
                         <Input 
-                          placeholder="Ex: João Silva" 
+                          placeholder="Ex: Auditório Principal, Sala 101" 
                           {...field} 
                         />
                       </FormControl>
+                      <FormDescription>
+                        Nome simplificado do local do evento
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -669,14 +658,10 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                     <span className="font-medium">{form.watch('title')}</span>
                     <StatusBadge status={form.watch('status')} />
                   </div>
-                  {form.watch('nome_popular') && (
-                    <div className="text-muted-foreground">
-                      {form.watch('nome_popular')}
-                    </div>
-                  )}
                   <div className="flex items-center space-x-4 text-xs text-muted-foreground">
                     <span>⏰ {form.watch('turno')}</span>
-                    <span>👥 {form.watch('max_participants')} previstos / {form.watch('current_participants')} presentes</span>
+                    <span>👥 {form.watch('max_participants') || 'Sem limite'} previstos / {form.watch('current_participants')} presentes</span>
+                    {form.watch('local_texto') && <span>📍 {form.watch('local_texto')}</span>}
                   </div>
                 </div>
               </motion.div>

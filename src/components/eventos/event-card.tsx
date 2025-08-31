@@ -39,11 +39,6 @@ export function EventCard({ event }: EventCardProps) {
             <CardTitle className="text-base sm:text-lg leading-tight line-clamp-2">
               {event.title}
             </CardTitle>
-            {event.nome_popular && (
-              <CardDescription className="mt-1 line-clamp-1">
-                {event.nome_popular}
-              </CardDescription>
-            )}
           </div>
           <div className="flex-shrink-0 ml-2">
             <StatusBadge status={event.status} />
@@ -73,10 +68,12 @@ export function EventCard({ event }: EventCardProps) {
             </div>
           )}
           
-          {event.cidade && (
+          {(event.local_texto || event.cidade) && (
             <div className="flex items-center text-sm text-muted-foreground">
               <MapPin className="h-3 w-3 sm:h-4 sm:w-4 mr-2 flex-shrink-0" />
-              <span className="truncate">{event.cidade}</span>
+              <span className="truncate">
+                {event.local_texto ? `${event.local_texto}, ${event.cidade}` : event.cidade}
+              </span>
             </div>
           )}
           

@@ -67,73 +67,75 @@ export function EventInfoCard({ event }: EventInfoCardProps) {
           <span>Informações do Evento</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Status e Tipo */}
-        <div className="flex flex-wrap gap-2">
-          {event.status && (
-            <Badge variant="outline" className={getStatusColor(event.status)}>
-              {event.status}
-            </Badge>
-          )}
-          {event.type && (
+      <CardContent className="space-y-4">
+        {/* Tipo do Evento (removido status pois já existe no header) */}
+        {event.type && (
+          <div className="flex flex-wrap gap-2 pb-2 border-b border-border/40">
             <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
               <BookOpen className="h-3 w-3 mr-1" />
               {getTypeLabel(event.type)}
             </Badge>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Data e Hora */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2 text-sm">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium">Data de Início</span>
-            </div>
-            <p className="text-sm text-muted-foreground ml-6">
-              {formatDate(event.data_inicio || event.start_date)}
-            </p>
-          </div>
-
-          {(event.data_fim || event.end_date) && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <div className="flex items-center space-x-2 text-sm">
                 <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium">Data de Término</span>
+                <span className="font-medium">Data de Início</span>
               </div>
               <p className="text-sm text-muted-foreground ml-6">
-                {formatDate(event.data_fim || event.end_date)}
+                {formatDate(event.data_inicio || event.start_date)}
               </p>
             </div>
-          )}
 
-          {event.hora_inicio && (
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2 text-sm">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium">Horário de Início</span>
+            {(event.data_fim || event.end_date) && (
+              <div className="space-y-2">
+                <div className="flex items-center space-x-2 text-sm">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">Data de Término</span>
+                </div>
+                <p className="text-sm text-muted-foreground ml-6">
+                  {formatDate(event.data_fim || event.end_date)}
+                </p>
               </div>
-              <p className="text-sm text-muted-foreground ml-6">
-                {formatTime(event.hora_inicio)}
-              </p>
-            </div>
-          )}
+            )}
+          </div>
 
-          {event.hora_fim && (
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2 text-sm">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium">Horário de Término</span>
-              </div>
-              <p className="text-sm text-muted-foreground ml-6">
-                {formatTime(event.hora_fim)}
-              </p>
+          {/* Horários */}
+          {(event.hora_inicio || event.hora_fim) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {event.hora_inicio && (
+                <div className="space-y-2">
+                  <div className="flex items-center space-x-2 text-sm">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">Horário de Início</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground ml-6">
+                    {formatTime(event.hora_inicio)}
+                  </p>
+                </div>
+              )}
+              
+              {event.hora_fim && (
+                <div className="space-y-2">
+                  <div className="flex items-center space-x-2 text-sm">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">Horário de Término</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground ml-6">
+                    {formatTime(event.hora_fim)}
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Capacidade e Público-alvo */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Capacidade e Categoria */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border/40">
           {(event.capacidade || event.max_participants) && (
             <div className="space-y-2">
               <div className="flex items-center space-x-2 text-sm">
@@ -146,42 +148,40 @@ export function EventInfoCard({ event }: EventInfoCardProps) {
             </div>
           )}
 
-          {event.publico_alvo && (
+          {(event.categoria || event.category) && (
             <div className="space-y-2">
               <div className="flex items-center space-x-2 text-sm">
-                <Target className="h-4 w-4 text-muted-foreground" />
-                <span className="font-medium">Público-alvo</span>
+                <Tag className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium">Categoria</span>
               </div>
-              <p className="text-sm text-muted-foreground ml-6">
-                {event.publico_alvo}
+              <p className="text-sm font-medium text-purple-700 ml-6">
+                {event.categoria || event.category?.nome}
               </p>
             </div>
           )}
         </div>
 
-        {/* Categoria */}
-        {(event.categoria || event.category) && (
-          <div className="space-y-2">
+        {/* Público-alvo */}
+        {event.publico_alvo && (
+          <div className="space-y-2 pt-2 border-t border-border/40">
             <div className="flex items-center space-x-2 text-sm">
-              <Tag className="h-4 w-4 text-muted-foreground" />
-              <span className="font-medium">Categoria</span>
+              <Target className="h-4 w-4 text-muted-foreground" />
+              <span className="font-medium">Público-alvo</span>
             </div>
-            <div className="ml-6">
-              <Badge variant="secondary" className="bg-purple-50 text-purple-700 border-purple-200">
-                {event.categoria || event.category?.nome}
-              </Badge>
-            </div>
+            <p className="text-sm text-muted-foreground ml-6">
+              {event.publico_alvo}
+            </p>
           </div>
         )}
 
         {/* Descrição */}
         {(event.descricao || event.description) && (
-          <div className="space-y-2">
+          <div className="space-y-2 pt-2 border-t border-border/40">
             <div className="flex items-center space-x-2 text-sm">
               <Info className="h-4 w-4 text-muted-foreground" />
               <span className="font-medium">Descrição</span>
             </div>
-            <div className="ml-6 p-3 bg-muted/50 rounded-lg">
+            <div className="ml-6 p-3 bg-muted/30 rounded-lg">
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                 {event.descricao || event.description}
               </p>
@@ -191,12 +191,12 @@ export function EventInfoCard({ event }: EventInfoCardProps) {
 
         {/* Objetivos */}
         {event.objetivos && (
-          <div className="space-y-2">
+          <div className="space-y-2 pt-2 border-t border-border/40">
             <div className="flex items-center space-x-2 text-sm">
               <Target className="h-4 w-4 text-muted-foreground" />
               <span className="font-medium">Objetivos</span>
             </div>
-            <div className="ml-6 p-3 bg-muted/50 rounded-lg">
+            <div className="ml-6 p-3 bg-muted/30 rounded-lg">
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                 {event.objetivos}
               </p>
@@ -206,12 +206,12 @@ export function EventInfoCard({ event }: EventInfoCardProps) {
 
         {/* Observações */}
         {(event.observacoes || event.notas) && (
-          <div className="space-y-2">
+          <div className="space-y-2 pt-2 border-t border-border/40">
             <div className="flex items-center space-x-2 text-sm">
               <Info className="h-4 w-4 text-muted-foreground" />
               <span className="font-medium">Observações</span>
             </div>
-            <div className="ml-6 p-3 bg-muted/50 rounded-lg">
+            <div className="ml-6 p-3 bg-muted/30 rounded-lg">
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                 {event.observacoes || event.notas}
               </p>

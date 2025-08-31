@@ -10,7 +10,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/badges/event-badges'
-import { EventFormModal } from '@/components/forms/event-form-modal'
+import { EventFormModal } from '@/components/eventos/forms/event-form-modal'
 import { NotificationService } from '@/lib/notifications/notification-service'
 import { EventInfoCard } from '@/components/eventos/event-info-card'
 import { EventLocationCard } from '@/components/eventos/event-location-card'
@@ -120,9 +120,6 @@ export default function EventoDetalhesPage() {
         <div className="flex flex-col md:flex-row md:items-start md:justify-between space-y-4 md:space-y-0">
           <div className="flex-1">
             <h1 className="text-4xl font-bold tracking-tight">{event.titulo || event.title}</h1>
-            {(event.subtitulo || event.nome_popular) && (
-              <p className="text-xl text-muted-foreground mt-2">{event.subtitulo || event.nome_popular}</p>
-            )}
           </div>
           <StatusBadge status={event.status} className="text-lg px-4 py-2" />
         </div>
@@ -134,57 +131,50 @@ export default function EventoDetalhesPage() {
         )}
       </motion.div>
 
+
+      {/* Grid superior: informações e localização */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Coluna Principal */}
-        <div className="space-y-6">
-          {/* Informações do Evento */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-          >
-            <EventInfoCard event={event} />
-          </motion.div>
-
-          {/* Localização */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            <EventLocationCard event={event} />
-          </motion.div>
-
-          {/* Equipe do Evento */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <EventTeamCard 
-              eventId={event.id} 
-              canEdit={true}
-            />
-          </motion.div>
-        </div>
-
-        {/* Coluna Lateral */}
-        <div className="space-y-6">
-          {/* Ações */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.1 }}
-          >
-            <EventActionsCard 
-              event={event}
-              canEdit={true}
-              canDelete={true}
-              onEventUpdated={handleEventUpdated}
-            />
-          </motion.div>
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+        >
+          <EventInfoCard event={event} />
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <EventLocationCard event={event} />
+        </motion.div>
       </div>
+
+      {/* Equipe do Evento */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+      >
+        <EventTeamCard 
+          eventId={event.id} 
+          canEdit={true}
+        />
+      </motion.div>
+
+      {/* Administração: card único, toda a largura */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+      >
+        <EventActionsCard 
+          event={event}
+          canEdit={true}
+          canDelete={true}
+          onEventUpdated={handleEventUpdated}
+        />
+      </motion.div>
 
       {/* Modal de Edição */}
       <EventFormModal

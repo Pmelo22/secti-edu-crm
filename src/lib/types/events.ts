@@ -6,8 +6,6 @@ export interface Event {
   id: string
   title: string
   titulo?: string // Alias para title (compatibilidade)
-  nome_popular?: string | null
-  subtitulo?: string | null
   description: string | null
   descricao?: string | null // Alias para description (compatibilidade)
   event_type: string
@@ -219,12 +217,13 @@ export interface SearchFilters {
 // Interface para formulário de evento
 export interface EventFormData {
   title: string
-  nome_popular?: string
   description?: string
   event_type: string
   category_id?: string
   start_date: string
   end_date: string
+  hora_inicio?: string
+  hora_fim?: string
   turno: 'MANHÃ' | 'TARDE' | 'NOITE'
   cidade: string
   location?: string
