@@ -142,7 +142,10 @@ export const eventSchema = z.object({
   latitude: z.number().optional().nullable(),
   longitude: z.number().optional().nullable(),
   equipe_ids: z.array(z.string().uuid()).default([]),
-  papeis: z.record(z.string(), z.string()).default({})
+  papeis: z.record(z.string(), z.string()).default({}),
+  // Campos do Google Drive
+  drive_folder_id: z.string().optional().nullable(),
+  drive_folder_url: z.string().url("URL do Google Drive inválida").optional().nullable().or(z.literal(''))
 }).refine((data) => new Date(data.start_date) < new Date(data.end_date), {
   message: "Data de início deve ser anterior à data de fim",
   path: ["end_date"]

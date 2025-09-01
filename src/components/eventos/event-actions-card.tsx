@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import ParticipantsModal from './participants-modal'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { 
@@ -65,32 +66,81 @@ export function EventActionsCard({
   const [isCreatingMeeting, setIsCreatingMeeting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [isParticipantsModalOpen, setIsParticipantsModalOpen] = useState(false)
+  const [hasValidFolder, setHasValidFolder] = useState(!!event.drive_folder_id)
+
+  // Sincronizar estado quando o evento muda
+  useEffect(() => {
+    setHasValidFolder(!!event.drive_folder_id)
+  }, [event.drive_folder_id])
 
   const handleCreateDriveFolder = async () => {
     if (event.drive_folder_id) {
-      // Se já tem pasta, abrir
-      window.open(`https://drive.google.com/drive/folders/${event.drive_folder_id}`, '_blank')
+      // Se já tem pasta registrada, verificar se ainda existe no Google Drive
+      setIsCreatingFolder(true)
+      
+      try {
+        const folderExists = await GoogleDriveService.checkFolderExists(event.drive_folder_id)
+        
+        if (folderExists) {
+          // Pasta existe, abrir diretamente
+          const driveUrl = event.drive_folder_url || `https://drive.google.com/drive/folders/${event.drive_folder_id}`
+          window.open(driveUrl, '_blank')
+        } else {
+          // Pasta não existe mais, limpar dados do banco e criar nova
+          toast.info('Pasta não encontrada no Google Drive. Criando nova pasta...', {
+            duration: 2000
+          })
+          
+          // Limpar dados da pasta no banco
+          await GoogleDriveService.clearEventDriveFolder(event.id)
+          setHasValidFolder(false)
+          
+          // Criar nova pasta
+          await createNewFolder()
+        }
+      } catch (error) {
+        console.error('Erro ao verificar pasta:', error)
+        toast.error('Erro ao verificar pasta. Tentando criar nova...', {
+          duration: 2000
+        })
+        
+        // Em caso de erro, tentar criar nova pasta
+        await createNewFolder()
+      } finally {
+        setIsCreatingFolder(false)
+      }
       return
     }
 
+    // Se não tem pasta, criar nova
+    await createNewFolder()
+  }
+
+  const createNewFolder = async () => {
     try {
       setIsCreatingFolder(true)
+      toast.info('Criando estrutura de pastas no Google Drive...', {
+        duration: 2000
+      })
+      
       const folder = await GoogleDriveService.createEventFolder(event)
-      toast.success('Pasta criada no Google Drive!')
       
-      // Criar estrutura de subpastas
-      await GoogleDriveService.createEventFolderStructure(folder.id)
+      toast.success('Pasta criada no Google Drive com sucesso!', {
+        duration: 3000
+      })
       
-      // Criar templates
-      await GoogleDriveService.createEventTemplates(folder.id, event)
-      
+      setHasValidFolder(true)
       onEventUpdated?.()
       
       // Abrir pasta criada
       window.open(folder.webViewLink, '_blank')
     } catch (error) {
       console.error('Erro ao criar pasta:', error)
-      toast.error('Erro ao criar pasta no Google Drive')
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido'
+      toast.error(`Erro ao criar pasta: ${errorMessage}`, {
+        duration: 5000
+      })
     } finally {
       setIsCreatingFolder(false)
     }
@@ -215,19 +265,27 @@ export function EventActionsCard({
                 Editar Evento
               </Button>
             )}
-            <Button variant="outline" asChild>
-              <Link href={`/eventos/${event.id}/participantes`}>
-                <Users className="h-4 w-4 mr-2" />
-                Participantes
-              </Link>
+            <Button variant="outline" onClick={() => setIsParticipantsModalOpen(true)}>
+              <Users className="h-4 w-4 mr-2" />
+              Participantes
             </Button>
             <Button 
               variant="outline" 
               onClick={handleCreateDriveFolder}
               disabled={isCreatingFolder}
+              className="min-w-[120px]"
             >
-              <FolderOpen className="h-4 w-4 mr-2" />
-              {event.drive_folder_id ? 'Abrir Pasta' : 'Criar Pasta'}
+              {isCreatingFolder ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2"></div>
+                  Criando...
+                </>
+              ) : (
+                <>
+                  <FolderOpen className="h-4 w-4 mr-2" />
+                  {hasValidFolder ? 'Acessar Pasta' : 'Criar Pasta'}
+                </>
+              )}
             </Button>
             <Button 
               variant="outline" 
@@ -393,6 +451,14 @@ export function EventActionsCard({
             setIsEditModalOpen(false)
             onEventUpdated?.()
           }}
+        />
+
+        {/* Modal de Participantes */}
+        <ParticipantsModal
+          isOpen={isParticipantsModalOpen}
+          onClose={() => setIsParticipantsModalOpen(false)}
+          eventId={event.id}
+          eventTitle={event.titulo || 'Evento sem título'}
         />
       </CardContent>
     </Card>

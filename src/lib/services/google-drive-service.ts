@@ -1,5 +1,6 @@
 /**
  * Serviço para integração com Google Drive
+ * Este serviço faz chamadas para as APIs REST e não importa googleapis diretamente
  */
 
 import { Event } from '@/lib/types/events'
@@ -26,37 +27,62 @@ export class GoogleDriveService {
   private static readonly FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
   
   /**
-   * Cria uma pasta no Google Drive para o evento
+   * Cria uma pasta no Google Drive para o evento usando as APIs REST
    */
   static async createEventFolder(event: Event): Promise<DriveFolder> {
     try {
-      // Formatar nome da pasta: "EVENTO - [Data] - [Nome do Evento]"
-      const eventDate = event.data_inicio ? new Date(event.data_inicio).toLocaleDateString('pt-BR') : 'Sem Data'
-      const folderName = `EVENTO - ${eventDate} - ${event.titulo}`
+      // Obter nome do evento (priorizar title, depois titulo)
+      const eventName = event.title || event.titulo || 'Evento Sem Nome'
       
-      const response = await fetch('/api/google-drive/folders', {
+      // Obter data do evento (priorizar start_date, depois data_inicio)
+      const eventDateStr = event.start_date || event.data_inicio
+      let eventDate = 'Sem Data'
+      
+      if (eventDateStr) {
+        try {
+          eventDate = new Date(eventDateStr).toLocaleDateString('pt-BR')
+        } catch (error) {
+          console.warn('Erro ao formatar data:', eventDateStr)
+          eventDate = 'Data Inválida'
+        }
+      }
+
+      console.log('Dados do evento para criação da pasta:', {
+        eventName,
+        eventDate,
+        eventId: event.id,
+        originalEvent: {
+          title: event.title,
+          titulo: event.titulo,
+          start_date: event.start_date,
+          data_inicio: event.data_inicio
+        }
+      })
+      
+      // Usar a API REST para criar estrutura
+      const response = await fetch('/api/google-drive/create-event-structure', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          name: folderName,
-          eventId: event.id,
-          description: `Pasta automaticamente criada para o evento: ${event.titulo}`
+          eventName: eventName,
+          eventDate: eventDate,
+          eventId: event.id
         }),
       })
 
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.message || 'Erro ao criar pasta no Google Drive')
+        throw new Error(error.error || 'Erro ao criar pasta no Google Drive')
       }
 
       const result = await response.json()
       
-      // Atualizar o evento com o ID da pasta
-      await this.updateEventDriveFolder(event.id, result.folder.id)
+      // Atualizar o evento com o ID e URL da pasta
+      await this.updateEventDriveFolder(event.id, result.mainFolder.id, result.mainFolder.webViewLink)
       
-      return result.folder
+      return result.mainFolder
     } catch (error) {
       console.error('Erro ao criar pasta no Google Drive:', error)
       throw error
@@ -80,6 +106,47 @@ export class GoogleDriveService {
     } catch (error) {
       console.error('Erro ao buscar pasta no Google Drive:', error)
       throw error
+    }
+  }
+
+  /**
+   * Verifica se a pasta ainda existe no Google Drive
+   */
+  static async checkFolderExists(folderId: string): Promise<boolean> {
+    try {
+      await this.getEventFolder(folderId)
+      return true
+    } catch (error) {
+      // Se a pasta não existir, retorna false
+      return false
+    }
+  }
+
+  /**
+   * Remove os dados da pasta do Google Drive do evento
+   */
+  static async clearEventDriveFolder(eventId: string): Promise<void> {
+    try {
+      const response = await fetch(`/api/events/${eventId}/drive-folder`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          drive_folder_id: null,
+          drive_folder_url: null
+        }),
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Erro ao limpar dados da pasta:', errorText);
+        return;
+      }
+
+      console.log('Dados da pasta removidos do evento:', eventId);
+    } catch (error) {
+      console.error('Erro ao limpar dados da pasta:', error)
     }
   }
 
@@ -155,14 +222,10 @@ export class GoogleDriveService {
   static async createEventFolderStructure(parentFolderId: string): Promise<DriveFolder[]> {
     try {
       const subfolders = [
-        'Materiais Didáticos',
-        'Apresentações',
-        'Documentos',
         'Fotos',
-        'Vídeos',
-        'Lista de Presença',
-        'Certificados',
-        'Avaliações'
+        'Documentos',
+        'Apresentações',
+        'Certificados'
       ]
 
       const createdFolders: DriveFolder[] = []
@@ -219,23 +282,54 @@ export class GoogleDriveService {
   }
 
   /**
-   * Atualiza o evento com o ID da pasta do Google Drive
+   * Atualiza o evento com o ID da pasta do Google Drive (versão simplificada)
    */
-  private static async updateEventDriveFolder(eventId: string, folderId: string): Promise<void> {
+  private static async updateEventDriveFolder(eventId: string, folderId: string, folderUrl?: string): Promise<void> {
     try {
-      const response = await fetch(`/api/events/${eventId}`, {
+      // Fazer uma atualização direta no banco usando apenas os campos do Google Drive
+      // Vou criar uma rota específica para isso
+      console.log('Tentando atualizar evento com dados do Google Drive:', {
+        eventId,
+        folderId,
+        folderUrl
+      });
+
+      const updateData = {
+        drive_folder_id: folderId,
+        drive_folder_url: folderUrl || ''
+      };
+
+      // Usar uma rota PATCH específica para campos do Google Drive
+      const response = await fetch(`/api/events/${eventId}/drive-folder`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          drive_folder_id: folderId,
-        }),
+        body: JSON.stringify(updateData),
       })
 
       if (!response.ok) {
-        throw new Error('Erro ao atualizar evento com ID da pasta')
+        const errorText = await response.text();
+        console.error('Erro na resposta da API:', {
+          status: response.status,
+          statusText: response.statusText,
+          body: errorText
+        });
+        
+        try {
+          const errorData = JSON.parse(errorText);
+          console.error('Erro detalhado da API ao atualizar evento:', errorData);
+        } catch (parseError) {
+          console.error('Erro ao fazer parse da resposta de erro:', parseError);
+        }
+        
+        // Não relançar o erro para não impedir a criação da pasta
+        return;
       }
+
+      const result = await response.json();
+      console.log('Evento atualizado com sucesso:', result);
+      
     } catch (error) {
       console.error('Erro ao atualizar evento:', error)
       // Não relançar o erro para não impedir a criação da pasta
@@ -248,14 +342,6 @@ export class GoogleDriveService {
   static async createEventTemplates(folderId: string, event: Event): Promise<DriveFile[]> {
     try {
       const templates = [
-        {
-          name: 'Lista de Presença',
-          type: 'attendance',
-        },
-        {
-          name: 'Avaliação do Evento',
-          type: 'evaluation',
-        },
         {
           name: 'Relatório Final',
           type: 'report',

@@ -179,14 +179,15 @@ function CalendarioContent() {
     }
 
     return (
-      <div className="flex items-center justify-between mb-4 p-4 bg-white rounded-lg border border-gray-100">
-        <div className="flex items-center space-x-4">
-          <h2 className="text-xl font-semibold text-gray-900">{label}</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 p-3 sm:p-4 bg-white rounded-lg border border-gray-100 space-y-3 sm:space-y-0">
+        <div className="flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-900 truncate">{label}</h2>
           <div className="flex items-center space-x-1">
             <Button 
               variant="outline" 
               size="sm" 
               onClick={() => navigate('PREV')}
+              className="px-2 sm:px-3"
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -194,6 +195,7 @@ function CalendarioContent() {
               variant="outline" 
               size="sm" 
               onClick={() => navigate('TODAY')}
+              className="text-xs sm:text-sm"
             >
               Hoje
             </Button>
@@ -201,17 +203,19 @@ function CalendarioContent() {
               variant="outline" 
               size="sm" 
               onClick={() => navigate('NEXT')}
+              className="px-2 sm:px-3"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
         
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1 sm:space-x-2">
           <Button 
             variant={currentView === 'month' ? 'default' : 'outline'} 
             size="sm"
             onClick={() => changeView('month')}
+            className="text-xs sm:text-sm px-2 sm:px-3"
           >
             Mês
           </Button>
@@ -219,6 +223,7 @@ function CalendarioContent() {
             variant={currentView === 'week' ? 'default' : 'outline'} 
             size="sm"
             onClick={() => changeView('week')}
+            className="text-xs sm:text-sm px-2 sm:px-3"
           >
             Semana
           </Button>
@@ -226,6 +231,7 @@ function CalendarioContent() {
             variant={currentView === 'day' ? 'default' : 'outline'} 
             size="sm"
             onClick={() => changeView('day')}
+            className="text-xs sm:text-sm px-2 sm:px-3"
           >
             Dia
           </Button>
@@ -233,6 +239,7 @@ function CalendarioContent() {
             variant={currentView === 'agenda' ? 'default' : 'outline'} 
             size="sm"
             onClick={() => changeView('agenda')}
+            className="text-xs sm:text-sm px-2 sm:px-3"
           >
             Lista
           </Button>
@@ -269,7 +276,7 @@ function CalendarioContent() {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="Calendário de Eventos"
         description="Visualize e sincronize eventos com seu calendário pessoal"
@@ -278,29 +285,38 @@ function CalendarioContent() {
           { label: "Calendário" }
         ]}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Button 
               variant="outline" 
               onClick={handleExportCalendar}
               disabled
+              size="sm"
+              className="w-full sm:w-auto"
             >
               <Download className="h-4 w-4 mr-2" />
-              Exportar .ics
+              <span className="hidden sm:inline">Exportar .ics</span>
+              <span className="sm:hidden">Exportar</span>
             </Button>
             <Button 
               variant="outline" 
               onClick={() => handleSyncToGoogleCalendar(selectedEvent!)}
               disabled={!selectedEvent}
+              size="sm"
+              className="w-full sm:w-auto"
             >
               <ExternalLink className="h-4 w-4 mr-2" />
-              Sync Google
+              <span className="hidden sm:inline">Sync Google</span>
+              <span className="sm:hidden">Sync</span>
             </Button>
             <Button 
               variant="outline"
               disabled
+              size="sm"
+              className="w-full sm:w-auto"
             >
               <Settings className="h-4 w-4 mr-2" />
-              Perfis da Equipe
+              <span className="hidden sm:inline">Perfis da Equipe</span>
+              <span className="sm:hidden">Perfis</span>
             </Button>
           </div>
         }
@@ -308,17 +324,17 @@ function CalendarioContent() {
 
       {/* Evento selecionado */}
       {selectedEvent && (
-        <Card className="p-4 bg-yellow-50 border-yellow-200">
-          <div className="flex items-start justify-between">
-            <div>
-              <h3 className="font-medium text-yellow-900">{selectedEvent.title}</h3>
-              <p className="text-sm text-yellow-800 mt-1">
+        <Card className="p-3 sm:p-4 bg-yellow-50 border-yellow-200">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between space-y-2 sm:space-y-0">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-medium text-yellow-900 truncate">{selectedEvent.title}</h3>
+              <p className="text-xs sm:text-sm text-yellow-800 mt-1">
                 📍 {selectedEvent.local_texto} • 
                 📅 {new Date(selectedEvent.start_date).toLocaleDateString('pt-BR')} • 
                 ⏰ {new Date(selectedEvent.start_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
               </p>
               {selectedEvent.description && (
-                <p className="text-sm text-yellow-700 mt-2">{selectedEvent.description}</p>
+                <p className="text-xs sm:text-sm text-yellow-700 mt-2 line-clamp-2">{selectedEvent.description}</p>
               )}
             </div>
             <Button 
@@ -326,6 +342,7 @@ function CalendarioContent() {
               variant="outline"
               onClick={() => handleSyncToGoogleCalendar(selectedEvent)}
               disabled
+              className="flex-shrink-0"
             >
               <ExternalLink className="h-3 w-3 mr-1" />
               Sync
@@ -340,14 +357,14 @@ function CalendarioContent() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
         className="bg-white rounded-xl border border-gray-100 overflow-hidden"
-        style={{ height: '700px' }}
+        style={{ height: window.innerWidth < 768 ? '500px' : '700px' }}
       >
         <Calendar
           localizer={localizer}
           events={events}
           startAccessor="start"
           endAccessor="end"
-          style={{ height: '100%', padding: '20px' }}
+          style={{ height: '100%', padding: window.innerWidth < 768 ? '10px' : '20px' }}
           view={currentView}
           onView={setCurrentView}
           date={currentDate}
@@ -374,7 +391,7 @@ function CalendarioContent() {
             dayRangeHeaderFormat: ({ start, end }, culture, localizer) =>
               localizer?.format(start, 'dd \'de\' MMMM', culture) + ' - ' + localizer?.format(end, 'dd \'de\' MMMM', culture),
             monthHeaderFormat: 'MMMM \'de\' yyyy',
-            weekdayFormat: 'eeee'
+            weekdayFormat: window.innerWidth < 768 ? 'eee' : 'eeee'
           }}
         />
       </motion.div>

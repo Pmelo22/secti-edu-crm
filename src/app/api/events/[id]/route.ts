@@ -173,7 +173,10 @@ export async function PUT(
       certificate_available: validatedData.certificate_available,
       latitude: validatedData.latitude || null,
       longitude: validatedData.longitude || null,
-      notas: validatedData.notas || null
+      notas: validatedData.notas || null,
+      // Campos do Google Drive
+      drive_folder_id: validatedData.drive_folder_id || null,
+      drive_folder_url: validatedData.drive_folder_url || null
     }
 
     console.log('Dados preparados para atualização:', JSON.stringify(updatedData, null, 2))

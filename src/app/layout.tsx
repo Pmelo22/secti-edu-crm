@@ -64,9 +64,11 @@ export default function RootLayout({
               {/* Navegação principal */}
               <MainNavigation />
               
-              {/* Conteúdo principal com padding bottom para navegação mobile */}
-              <main className="flex-1 bg-background pb-20 md:pb-0">
-                {children}
+              {/* Conteúdo principal com padding responsivo para navegação mobile */}
+              <main className="flex-1 bg-background pb-safe md:pb-0">
+                <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
+                  {children}
+                </div>
               </main>
               
               {/* Navegação mobile (bottom) - fixa */}

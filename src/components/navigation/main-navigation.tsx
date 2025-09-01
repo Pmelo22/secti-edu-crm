@@ -98,13 +98,13 @@ export function MainNavigation({ className }: MainNavigationProps) {
   }
 
   return (
-    <nav className={cn("bg-white border-b border-gray-200 shadow-sm", className)}>
-      <div className="px-6">
+    <nav className={cn("bg-white border-b border-gray-200 shadow-sm hidden md:block", className)}>
+      <div className="px-4 sm:px-6">
         <div className="flex h-16 items-center justify-between">
-          {/* Logo - Aligned to left with margin from edge */}
-          <div className="flex items-center">
+          {/* Logo - Responsive */}
+          <div className="flex items-center min-w-0">
             <Link href="/dashboard" className="flex items-center space-x-3">
-              <div className="flex h-10 w-10 items-center justify-center">
+              <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center flex-shrink-0">
                 <Image 
                   src="/logo.png" 
                   alt="SECTI Logo" 
@@ -113,15 +113,19 @@ export function MainNavigation({ className }: MainNavigationProps) {
                   className="object-contain"
                 />
               </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-xl text-gray-900 tracking-tight">Eixo Educação</span>
-                <span className="text-xs text-gray-500 font-medium">Plataforma de Eventos</span>
+              <div className="flex flex-col min-w-0">
+                <span className="font-bold text-lg sm:text-xl text-gray-900 tracking-tight truncate">
+                  Eixo Educação
+                </span>
+                <span className="text-xs text-gray-500 font-medium hidden sm:block truncate">
+                  Plataforma de Eventos
+                </span>
               </div>
             </Link>
           </div>
 
-          {/* Navigation Links - Perfectly centered */}
-          <div className="absolute left-1/2 transform -translate-x-1/2">
+          {/* Navigation Links - Hidden on small screens, centered on larger */}
+          <div className="hidden lg:flex absolute left-1/2 transform -translate-x-1/2">
             <div className="flex items-center space-x-2 bg-gray-50 rounded-xl p-1">
               {navigation.map((item) => {
                 const isActive = pathname === item.href
@@ -129,7 +133,7 @@ export function MainNavigation({ className }: MainNavigationProps) {
                   <Link key={item.href} href={item.href}>
                     <div
                       className={cn(
-                        "relative flex items-center space-x-2 h-10 px-6 rounded-lg text-sm font-medium transition-all duration-300 ease-in-out",
+                        "relative flex items-center space-x-2 h-10 px-4 xl:px-6 rounded-lg text-sm font-medium transition-all duration-300 ease-in-out",
                         isActive 
                           ? "bg-white text-blue-700 shadow-sm" 
                           : "text-gray-600 hover:text-gray-900 hover:bg-white/50"
@@ -139,7 +143,7 @@ export function MainNavigation({ className }: MainNavigationProps) {
                         "h-4 w-4 transition-all duration-300",
                         isActive && "scale-110"
                       )} />
-                      <span className="relative">
+                      <span className="relative whitespace-nowrap">
                         {item.name}
                         {isActive && (
                           <div className="absolute -bottom-1 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
@@ -157,22 +161,22 @@ export function MainNavigation({ className }: MainNavigationProps) {
             {/* User Avatar/Profile */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-9 w-9 rounded-xl p-0">
-                  <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border shadow-sm hover:shadow-md transition-shadow">
-                    <span className="text-sm font-semibold text-blue-700">
+                <Button variant="ghost" className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl p-0">
+                  <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center border shadow-sm hover:shadow-md transition-shadow">
+                    <span className="text-xs sm:text-sm font-semibold text-blue-700">
                       {getInitials(user.nome)}
                     </span>
                   </div>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-64" align="end" forceMount>
+              <DropdownMenuContent className="w-56 sm:w-64" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user.nome}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
+                    <p className="text-sm font-medium leading-none truncate">{user.nome}</p>
+                    <p className="text-xs leading-none text-muted-foreground truncate">
                       {user.cargo}
                     </p>
-                    <p className="text-xs leading-none text-muted-foreground">
+                    <p className="text-xs leading-none text-muted-foreground truncate">
                       @{user.username}
                     </p>
                   </div>
@@ -217,26 +221,44 @@ export function MobileNavigation({ className }: MobileNavigationProps) {
   }
 
   return (
-    <div className={cn("md:hidden border-t bg-background", className)}>
-      <div className="grid grid-cols-5 gap-1 p-2">
-        {navigation.map((item) => {
-          const isActive = pathname === item.href
-          return (
-            <Link key={item.href} href={item.href}>
-              <Button
-                variant={isActive ? "secondary" : "ghost"}
-                size="sm"
-                className={cn(
-                  "flex flex-col items-center space-y-1 h-auto p-2",
-                  isActive && "bg-secondary"
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                <span className="text-xs">{item.name}</span>
-              </Button>
-            </Link>
-          )
-        })}
+    <div className={cn("md:hidden fixed bottom-0 left-0 right-0 z-50", className)}>
+      {/* Gradient background for better visual separation */}
+      <div className="bg-gradient-to-t from-background via-background to-transparent h-2" />
+      
+      <div className="bg-background border-t border-border">
+        <div className="safe-area-pb">
+          <div className="grid grid-cols-5 gap-1 p-2">
+            {navigation.map((item) => {
+              const isActive = pathname === item.href
+              return (
+                <Link key={item.href} href={item.href} className="block">
+                  <div
+                    className={cn(
+                      "flex flex-col items-center justify-center space-y-1 p-2 rounded-lg min-h-[60px] transition-all duration-200",
+                      isActive 
+                        ? "bg-primary/10 text-primary" 
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    )}
+                  >
+                    <item.icon className={cn(
+                      "h-5 w-5 transition-all duration-200",
+                      isActive && "scale-110"
+                    )} />
+                    <span className={cn(
+                      "text-xs font-medium text-center leading-tight",
+                      isActive && "font-semibold"
+                    )}>
+                      {item.name}
+                    </span>
+                    {isActive && (
+                      <div className="w-4 h-0.5 bg-primary rounded-full" />
+                    )}
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -290,19 +312,19 @@ export function PageHeader({
   className 
 }: PageHeaderProps) {
   return (
-    <div className={cn("space-y-4 pb-6", className)}>
+    <div className={cn("space-y-4 pb-4 sm:pb-6", className)}>
       {breadcrumb && <Breadcrumb items={breadcrumb} />}
       
-      <div className="flex items-start justify-between">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      <div className="flex flex-col space-y-4 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
+        <div className="space-y-1 min-w-0 flex-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight truncate">{title}</h1>
           {description && (
-            <p className="text-muted-foreground">{description}</p>
+            <p className="text-sm sm:text-base text-muted-foreground">{description}</p>
           )}
         </div>
         
         {actions && (
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 flex-shrink-0">
             {actions}
           </div>
         )}
