@@ -73,20 +73,19 @@ export class EventsService {
   }
 
   static sortEvents(events: Event[], sortType: string): Event[] {
-    if (sortType === 'none') {
-      return events
-    }
-    
     return [...events].sort((a, b) => {
       const dateA = new Date(a.start_date)
       const dateB = new Date(b.start_date)
+      const now = new Date()
       
       switch (sortType) {
-        case 'date_asc': // Mais próximos primeiro (data crescente)
-          return dateA.getTime() - dateB.getTime()
+        case 'date_proximity': // Mais próximos da data atual primeiro
+          const diffA = Math.abs(dateA.getTime() - now.getTime())
+          const diffB = Math.abs(dateB.getTime() - now.getTime())
+          return diffA - diffB
           
-        case 'date_desc': // Mais recentes primeiro (data decrescente)
-          return dateB.getTime() - dateA.getTime()
+        case 'date_oldest': // Mais antigos primeiro (data crescente)
+          return dateA.getTime() - dateB.getTime()
           
         case 'title_asc': // Ordem alfabética A-Z
           return a.title.localeCompare(b.title)
@@ -95,7 +94,10 @@ export class EventsService {
           return b.title.localeCompare(a.title)
           
         default:
-          return 0
+          // Ordenação padrão: mais próximos da data atual
+          const defaultDiffA = Math.abs(dateA.getTime() - now.getTime())
+          const defaultDiffB = Math.abs(dateB.getTime() - now.getTime())
+          return defaultDiffA - defaultDiffB
       }
     })
   }

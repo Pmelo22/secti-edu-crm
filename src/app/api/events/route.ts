@@ -118,8 +118,8 @@ export async function GET(request: NextRequest) {
         query = query.eq("certificate_available", filters.has_certificate)
       }
 
-      // Ordenar por data (mais recente primeiro quando sem filtros)
-      query = query.order("start_date", { ascending: false })
+      // Não aplicar ordenação por padrão - deixar o frontend controlar
+      // query = query.order("start_date", { ascending: false })
 
       console.log('API: Executing query...')
       const { data, error } = await query

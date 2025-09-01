@@ -180,17 +180,12 @@ export function EventFilters({
             <SelectValue placeholder="Ordenação" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="date_desc">📅 Mais recentes</SelectItem>
-            <SelectItem value="date_asc">📅 Mais próximos</SelectItem>
+            <SelectItem value="nearest">📅 Mais próximos</SelectItem>
+            <SelectItem value="oldest">📅 Mais antigos</SelectItem>
             <SelectItem value="title_asc">🔤 A-Z</SelectItem>
             <SelectItem value="title_desc">🔤 Z-A</SelectItem>
-            <SelectItem value="none">Sem ordenação</SelectItem>
           </SelectContent>
         </Select>
-
-        <Button variant="outline" size="icon" className="hidden xl:flex h-10 sm:h-11 w-full xl:w-auto">
-          <Filter className="h-4 w-4" />
-        </Button>
       </div>
 
       {/* Contador de resultados e limpar filtros */}

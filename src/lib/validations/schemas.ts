@@ -146,8 +146,8 @@ export const eventSchema = z.object({
   // Campos do Google Drive
   drive_folder_id: z.string().optional().nullable(),
   drive_folder_url: z.string().url("URL do Google Drive inválida").optional().nullable().or(z.literal(''))
-}).refine((data) => new Date(data.start_date) < new Date(data.end_date), {
-  message: "Data de início deve ser anterior à data de fim",
+}).refine((data) => new Date(data.start_date) <= new Date(data.end_date), {
+  message: "Data de início deve ser anterior ou igual à data de fim",
   path: ["end_date"]
 }).refine((data) => {
   if (data.hora_inicio && data.hora_fim) {

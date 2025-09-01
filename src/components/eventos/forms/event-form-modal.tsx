@@ -80,11 +80,11 @@ const simpleEventSchema = z.object({
   longitude: z.number().optional()
 }).refine((data) => {
   if (data.start_date && data.end_date) {
-    return new Date(data.start_date) < new Date(data.end_date)
+    return new Date(data.start_date) <= new Date(data.end_date)
   }
   return true
 }, {
-  message: "Data de início deve ser anterior à data de fim",
+  message: "Data de início deve ser anterior ou igual à data de fim",
   path: ["end_date"]
 }).refine((data) => {
   if (data.hora_inicio && data.hora_fim) {
