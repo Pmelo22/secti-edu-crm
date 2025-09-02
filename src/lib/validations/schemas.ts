@@ -102,7 +102,6 @@ export const cpfSchema = z
 // Schema para dados do evento
 export const eventSchema = z.object({
   title: z.string().min(1, "Título é obrigatório").max(200, "Título muito longo"),
-  nome_popular: z.string().max(100, "Nome popular muito longo").optional(),
   description: z.string().max(2000, "Descrição muito longa").optional(),
   event_type: z.string().transform((val) => val.toUpperCase()).refine((val) => ['CAPACITACAO', 'WORKSHOP', 'PALESTRA', 'CURSO', 'SEMINARIO', 'WEBINAR', 'TREINAMENTO'].includes(val), {
     message: "Tipo de evento inválido"
@@ -123,12 +122,17 @@ export const eventSchema = z.object({
   end_date: z.string()
     .refine(isValidDateString, "Formato de data inválido")
     .transform(normalizeDateString),
+  hora_inicio: z.string().optional().nullable(),
+  hora_fim: z.string().optional().nullable(),
   turno: z.enum(['MANHÃ', 'TARDE', 'NOITE']).optional(),
   cidade: z.string().min(1, "Cidade é obrigatória").max(100, "Nome da cidade muito longo"),
   local_texto: z.string().max(200, "Local muito longo").optional(),
   is_online: z.boolean().default(false),
   online_link: z.string().url("URL inválida").optional().nullable().or(z.literal('')),
-  max_participants: z.number().int().min(1).optional().nullable(),
+  max_participants: z.number().int().min(0).optional().nullable().or(z.literal('')).transform(val => {
+    if (val === '' || val === undefined || val === null) return null
+    return Number(val)
+  }),
   price: z.number().min(0, "Preço não pode ser negativo").default(0),
   status: z.enum(['PENDENTE', 'CONFIRMADO', 'ADIADO', 'CANCELADO', 'CONCLUIDO']),
   instructor_name: z.string().max(100, "Nome do instrutor muito longo").optional().nullable(),
@@ -138,10 +142,25 @@ export const eventSchema = z.object({
   latitude: z.number().optional().nullable(),
   longitude: z.number().optional().nullable(),
   equipe_ids: z.array(z.string().uuid()).default([]),
-  papeis: z.record(z.string(), z.string()).default({})
-}).refine((data) => new Date(data.start_date) < new Date(data.end_date), {
-  message: "Data de início deve ser anterior à data de fim",
+  papeis: z.record(z.string(), z.string()).default({}),
+  // Campos do Google Drive
+  drive_folder_id: z.string().optional().nullable(),
+  drive_folder_url: z.string().url("URL do Google Drive inválida").optional().nullable().or(z.literal(''))
+}).refine((data) => new Date(data.start_date) <= new Date(data.end_date), {
+  message: "Data de início deve ser anterior ou igual à data de fim",
   path: ["end_date"]
+}).refine((data) => {
+  if (data.hora_inicio && data.hora_fim) {
+    const [startHour, startMin] = data.hora_inicio.split(':').map(Number)
+    const [endHour, endMin] = data.hora_fim.split(':').map(Number)
+    const startMinutes = startHour * 60 + startMin
+    const endMinutes = endHour * 60 + endMin
+    return startMinutes < endMinutes
+  }
+  return true
+}, {
+  message: "Horário de início deve ser anterior ao horário de fim",
+  path: ["hora_fim"]
 })
 
 // Schema para participante
@@ -243,6 +262,7 @@ export function isValidDateString(dateString: string): boolean {
 // Função para normalizar string de data
 export function normalizeDateString(dateString: string): string {
   const date = new Date(dateString)
+  // Retorna como timestamp ISO para compatibilidade com o banco
   return date.toISOString()
 }
 

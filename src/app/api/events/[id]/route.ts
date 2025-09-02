@@ -98,13 +98,19 @@ export async function PUT(
 
     // Validar dados de entrada
     try {
+      console.log('Dados recebidos para validação:', JSON.stringify(body, null, 2))
       const validatedData = eventSchema.parse(body)
       console.log('Dados validados com sucesso:', JSON.stringify(validatedData, null, 2))
     } catch (validationError) {
       console.error('Erro de validação:', validationError)
       if (validationError instanceof z.ZodError) {
         return NextResponse.json(
-          { success: false, error: "Dados inválidos", details: validationError.errors },
+          { 
+            success: false, 
+            error: "Dados inválidos", 
+            details: validationError.errors,
+            received: body 
+          },
           { status: 400 }
         )
       }
@@ -147,19 +153,20 @@ export async function PUT(
     // Preparar dados atualizados
     const updatedData = {
       title: validatedData.title,
-      nome_popular: validatedData.nome_popular || null,
       description: validatedData.description || null,
       event_type: validatedData.event_type,
       category_id: validatedData.category_id && validatedData.category_id !== '' ? validatedData.category_id : null,
       start_date: validatedData.start_date,
       end_date: validatedData.end_date,
+      hora_inicio: validatedData.hora_inicio || null,
+      hora_fim: validatedData.hora_fim || null,
       turno: validatedData.turno,
       cidade: validatedData.cidade,
-      local_texto: validatedData.local_texto,
+      local_texto: validatedData.local_texto || null,
       is_online: validatedData.is_online,
       online_link: validatedData.online_link || null,
       max_participants: validatedData.max_participants || null,
-      price: validatedData.price,
+      price: validatedData.price || 0,
       status: validatedData.status,
       instructor_name: validatedData.instructor_name || null,
       instructor_email: validatedData.instructor_email || null,
@@ -167,7 +174,9 @@ export async function PUT(
       latitude: validatedData.latitude || null,
       longitude: validatedData.longitude || null,
       notas: validatedData.notas || null,
-      updated_at: new Date().toISOString()
+      // Campos do Google Drive
+      drive_folder_id: validatedData.drive_folder_id || null,
+      drive_folder_url: validatedData.drive_folder_url || null
     }
 
     console.log('Dados preparados para atualização:', JSON.stringify(updatedData, null, 2))

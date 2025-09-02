@@ -5,39 +5,32 @@ import { Card } from "@/components/ui/card"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useEventsCache } from "@/hooks/use-events-cache"
 import { getCategoryIcon, getCategoryIconSvgPath } from "@/lib/categories"
-import { type Event } from "@/lib/types/events"
+import { type Event } from "@/lib/client-queries"
+import { EventPopup } from "@/components/ui/event-popup"
+// @ts-ignore
+import Supercluster from 'supercluster'
 
 // Coordenadas reais de São Luís, MA
 const SAO_LUIS_CENTER = [-44.3068, -2.5307]
 
-// Mapeamento de locais para coordenadas reais (memoizado)
+// Mapeamento de locais para coordenadas reais
 const LOCATION_COORDINATES: { [key: string]: [number, number] } = {
-  "UFMA": [-44.3091, -2.5566], // UFMA Campus Bacanga
-  "IFMA": [-44.2619, -2.5440], // IFMA Monte Castelo
-  "SENAI": [-44.2756, -2.5298], // SENAI São Luís
-  "Renascença": [-44.2282, -2.4987], // Shopping Renascença
-  "Cohama": [-44.2845, -2.5089], // Cohama
-  "Calhau": [-44.2423, -2.4932], // Calhau
-  "Turu": [-44.3234, -2.4856], // Turu
-  "UEMA": [-44.3201, -2.4892], // UEMA Turu
-  "Centro": [-44.3068, -2.5307], // Centro de São Luís
+  "UFMA": [-44.3091, -2.5566],
+  "IFMA": [-44.2619, -2.5440],
+  "SENAI": [-44.2756, -2.5298],
+  "Renascença": [-44.2282, -2.4987],
+  "Cohama": [-44.2845, -2.5089],
+  "Calhau": [-44.2423, -2.4932],
+  "Turu": [-44.3234, -2.4856],
+  "UEMA": [-44.3201, -2.4892],
+  "Centro": [-44.3068, -2.5307],
 }
 
-// Função para obter coordenadas de um evento (memoizada)
-const getEventCoordinates = (
-  event: {
-    latitude?: number | null
-    longitude?: number | null
-    local_texto?: string
-    [key: string]: any
-  }
-): [number, number] | null => {
-  // Primeiro, tenta usar as coordenadas do banco de dados
+const getEventCoordinates = (event: Event): [number, number] | null => {
   if (event.latitude != null && event.longitude != null) {
-    return [event.longitude, event.latitude] // MapLibre usa [lng, lat]
+    return [event.longitude, event.latitude]
   }
   
-  // Fallback: busca por palavras-chave no local_texto
   const location = event.local_texto?.toLowerCase() || ""
   
   for (const [key, coords] of Object.entries(LOCATION_COORDINATES)) {
@@ -46,7 +39,6 @@ const getEventCoordinates = (
     }
   }
   
-  // Se não encontrar coordenadas específicas, não exibe no mapa
   return null
 }
 
@@ -56,20 +48,55 @@ declare global {
   }
 }
 
-export function RealMap() {
+export function ImprovedMap() {
   const mapContainer = useRef<HTMLDivElement>(null)
   const map = useRef<any>(null)
   const markersRef = useRef<any[]>([])
+  const clustersRef = useRef<any[]>([])
   const { events, loading } = useEventsCache()
   const [mapLibreLoaded, setMapLibreLoaded] = useState(false)
   const [mapError, setMapError] = useState(false)
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
+  const [clusterEvents, setClusterEvents] = useState<Event[] | null>(null)
 
-  // Memoizar eventos válidos para evitar recalcular
+  // Memoizar eventos válidos
   const validEvents = useMemo(() => {
     return events.filter(event => getEventCoordinates(event) !== null)
   }, [events])
 
-  // Carrega MapLibre GL com timeout e error handling
+  // Configurar supercluster
+  const cluster = useMemo(() => {
+    const supercluster = new Supercluster({
+      radius: 50, // raio do cluster em pixels
+      maxZoom: 16, // zoom máximo para clustering
+      minZoom: 0,
+      minPoints: 2 // mínimo de pontos para formar cluster
+    })
+
+    // Transformar eventos em features GeoJSON
+    const features = validEvents.map(event => {
+      const coordinates = getEventCoordinates(event)
+      if (!coordinates) return null
+      
+      return {
+        type: 'Feature',
+        properties: {
+          event: event,
+          cluster: false,
+          eventId: event.id
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: coordinates
+        }
+      }
+    }).filter(Boolean)
+
+    supercluster.load(features)
+    return supercluster
+  }, [validEvents])
+
+  // Carrega MapLibre GL
   useEffect(() => {
     if (window.maplibregl) {
       setMapLibreLoaded(true)
@@ -85,7 +112,7 @@ export function RealMap() {
         const timeoutId = setTimeout(() => {
           setMapError(true)
           console.error('Timeout ao carregar MapLibre GL')
-        }, 10000) // 10 segundos timeout
+        }, 10000)
         
         script.onload = () => {
           clearTimeout(timeoutId)
@@ -112,57 +139,108 @@ export function RealMap() {
     loadMapLibre()
   }, [])
 
-  // Limpar markers antigos
-  const clearMarkers = useCallback(() => {
+  // Limpar markers e clusters
+  const clearMarkersAndClusters = useCallback(() => {
     markersRef.current.forEach(marker => {
       if (marker && marker.remove) {
         marker.remove()
       }
     })
     markersRef.current = []
+
+    clustersRef.current.forEach(clusterMarker => {
+      if (clusterMarker && clusterMarker.remove) {
+        clusterMarker.remove()
+      }
+    })
+    clustersRef.current = []
   }, [])
 
-  // Criar marker otimizado
-  const createMarker = useCallback((coordinates: [number, number], content: string, popup: string) => {
+  // Criar marker individual
+  const createMarker = useCallback((coordinates: [number, number], content: string, event?: Event) => {
     if (!window.maplibregl || !map.current) return null
 
     const element = document.createElement('div')
     element.innerHTML = content
+    element.style.cursor = 'pointer'
     
     const marker = new window.maplibregl.Marker({ element })
       .setLngLat(coordinates)
-      .setPopup(
-        new window.maplibregl.Popup({ 
-          offset: 25,
-          maxWidth: '400px',
-          closeButton: true,
-          closeOnClick: false 
-        }).setHTML(popup)
-      )
       .addTo(map.current)
+
+    // Adicionar evento de clique se for um evento individual
+    if (event) {
+      element.addEventListener('click', () => {
+        setSelectedEvent(event)
+        setClusterEvents(null)
+      })
+    }
     
     return marker
   }, [])
 
-  // Função auxiliar para ajustar brilho da cor
-  const adjustBrightness = (hexColor: string, percent: number): string => {
-    const num = parseInt(hexColor.replace('#', ''), 16)
-    const amt = Math.round(2.55 * percent)
-    const R = (num >> 16) + amt
-    const G = (num >> 8 & 0x00FF) + amt
-    const B = (num & 0x0000FF) + amt
-    return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
-      (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
-      (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1)
-  }
+  // Criar marker de cluster
+  const createClusterMarker = useCallback((coordinates: [number, number], pointCount: number, clusterId: number) => {
+    if (!window.maplibregl || !map.current) return null
 
-  // Adicionar markers dos eventos (otimizado)
-  const addEventMarkers = useCallback(() => {
+    const element = document.createElement('div')
+    element.innerHTML = `
+      <div class="relative cursor-pointer">
+        <div class="w-12 h-12 bg-gradient-to-br from-blue-600 to-blue-800 rounded-full shadow-xl border-4 border-white flex items-center justify-center transform hover:scale-110 transition-transform">
+          <span class="text-white font-bold text-sm">${pointCount}</span>
+        </div>
+        <div class="absolute -top-1 -right-1 w-6 h-6 bg-orange-500 rounded-full border-2 border-white flex items-center justify-center">
+          <span class="text-xs font-bold text-white">+</span>
+        </div>
+      </div>
+    `
+    
+    const marker = new window.maplibregl.Marker({ element })
+      .setLngLat(coordinates)
+      .addTo(map.current)
+
+    // Adicionar evento de clique para clusters
+    element.addEventListener('click', () => {
+      const zoom = map.current.getZoom()
+      const clusterExpansionZoom = cluster.getClusterExpansionZoom(clusterId)
+      
+      if (clusterExpansionZoom <= 16) {
+        // Se pode expandir, faz zoom
+        map.current.flyTo({
+          center: coordinates,
+          zoom: clusterExpansionZoom,
+          duration: 1000
+        })
+      } else {
+        // Se não pode expandir mais, mostra lista de eventos
+        const leaves = cluster.getLeaves(clusterId, Infinity)
+        const eventsInCluster = leaves.map((leaf: any) => leaf.properties.event)
+        setClusterEvents(eventsInCluster)
+        setSelectedEvent(null)
+      }
+    })
+    
+    return marker
+  }, [cluster])
+
+  // Adicionar markers com clustering
+  const addMarkersWithClustering = useCallback(() => {
     if (!map.current || !window.maplibregl) return
 
-    clearMarkers()
+    clearMarkersAndClusters()
 
-    // SEDE PRINCIPAL SECTI
+    const zoom = map.current.getZoom()
+    const bounds = map.current.getBounds()
+    
+    // Obter clusters para o nível de zoom atual
+    const clusters = cluster.getClusters([
+      bounds.getWest(),
+      bounds.getSouth(),
+      bounds.getEast(),
+      bounds.getNorth()
+    ], Math.floor(zoom))
+
+    // Adicionar SEDE PRINCIPAL SECTI
     const sectiMarker = createMarker(
       [-44.26945175767193, -2.4940788352699204],
       `<div class="relative">
@@ -174,15 +252,11 @@ export function RealMap() {
         <div class="absolute -top-1 -right-1 w-5 h-5 bg-yellow-400 rounded-full border-2 border-white animate-pulse flex items-center justify-center">
           <span class="text-xs font-bold text-red-800">S</span>
         </div>
-      </div>`,
-      `<div class="p-3">
-        <h3 class="font-semibold text-red-800 mb-2">SECTI - Sede Principal</h3>
-        <p class="text-sm text-gray-600">Av. dos Franceses, Centro<br>São Luís - MA</p>
       </div>`
     )
     if (sectiMarker) markersRef.current.push(sectiMarker)
 
-    // LOCOMOTIVA HUB
+    // Adicionar LOCOMOTIVA HUB
     const locomotivaMarker = createMarker(
       [-44.300075131943785, -2.5245462971555543],
       `<div class="relative">
@@ -194,83 +268,53 @@ export function RealMap() {
         <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse flex items-center justify-center">
           <span class="text-xs font-bold text-purple-800">H</span>
         </div>
-      </div>`,
-      `<div class="p-3">
-        <h3 class="font-semibold text-purple-800 mb-2">Locomotiva Hub</h3>
-        <p class="text-sm text-gray-600">Centro<br>São Luís - MA</p>
       </div>`
     )
     if (locomotivaMarker) markersRef.current.push(locomotivaMarker)
 
-    // Markers dos eventos (processamento em lotes para performance)
-    const batchSize = 10
-    const processBatch = (startIndex: number) => {
-      const endIndex = Math.min(startIndex + batchSize, validEvents.length)
+    // Adicionar clusters e eventos individuais
+    clusters.forEach((feature: any) => {
+      const [longitude, latitude] = feature.geometry.coordinates
+      const coordinates: [number, number] = [longitude, latitude]
       
-      for (let i = startIndex; i < endIndex; i++) {
-        const event = validEvents[i]
-        const coordinates = getEventCoordinates(event)
-        if (!coordinates) continue
+      if (feature.properties.cluster) {
+        // É um cluster
+        const pointCount = feature.properties.point_count
+        const clusterId = feature.properties.cluster_id
         
-        const eventDate = new Date(event.start_date)
-        
-        // Busca ícone e cor específicos da categoria
+        const clusterMarker = createClusterMarker(coordinates, pointCount, clusterId)
+        if (clusterMarker) clustersRef.current.push(clusterMarker)
+      } else {
+        // É um evento individual
+        const event = feature.properties.event
         const categoryInfo = getCategoryIcon(event.category?.nome || '')
-        const color = categoryInfo.color
+        const color = event.category?.cor || categoryInfo.color
         
-        // Gera SVG do ícone da categoria com design mais moderno e reconhecível
-        const iconSvg = `<svg class="w-5 h-5 text-white" fill="white" stroke="white" stroke-width="1.5" viewBox="0 0 24 24" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));">
+        const iconSvg = `<svg class="w-5 h-5 text-white" fill="white" stroke="white" stroke-width="1.5" viewBox="0 0 24 24">
           ${getCategoryIconSvgPath(event.category?.nome || '')}
         </svg>`
         
         const eventMarker = createMarker(
           coordinates,
           `<div class="relative">
-            <div class="w-12 h-12 rounded-full shadow-xl border-3 border-white flex items-center justify-center transform hover:scale-110 transition-all duration-200 cursor-pointer" style="background: linear-gradient(135deg, ${color} 0%, ${adjustBrightness(color, -15)} 100%);">
+            <div class="w-10 h-10 rounded-full shadow-xl border-3 border-white flex items-center justify-center transform hover:scale-110 transition-all duration-200 cursor-pointer" style="background: linear-gradient(135deg, ${color} 0%, ${color}dd 100%);">
               ${iconSvg}
             </div>
             ${event.current_participants && event.current_participants > 0 ? `
-              <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-semibold shadow-md border-2 border-white">
+              <div class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold shadow-md border-2 border-white">
                 ${event.current_participants}
               </div>
             ` : ''}
           </div>`,
-          `<div class="p-4 max-w-sm">
-            <div class="flex items-start justify-between mb-2">
-              <h3 class="font-semibold text-gray-900 leading-tight">${event.title}</h3>
-              <div class="w-3 h-3 rounded-full ml-2 mt-1" style="background-color: ${color}"></div>
-            </div>
-            ${event.nome_popular ? `<p class="text-gray-500 text-sm mb-2 italic">${event.nome_popular}</p>` : ''}
-            <p class="text-gray-600 text-sm mb-3">📍 ${event.local_texto}</p>
-            ${event.description ? `<p class="text-gray-500 text-sm mb-3">${event.description}</p>` : ''}
-            <div class="space-y-2 text-sm">
-              ${event.current_participants ? `<div class="flex items-center space-x-2 text-gray-600"><span>👥 ${event.current_participants}/${event.max_participants || '∞'} participantes</span></div>` : ''}
-              <div class="flex items-center space-x-2 text-gray-600"><span>📅 ${eventDate.toLocaleDateString('pt-BR')}</span></div>
-              <div class="flex items-center space-x-2 text-gray-600"><span>⏰ ${eventDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
-              ${event.turno ? `<div class="flex items-center space-x-2 text-gray-600"><span>🌅 ${event.turno}</span></div>` : ''}
-              ${event.category?.nome ? `<div class="inline-block text-white px-2 py-1 rounded text-xs" style="background-color: ${color}">${event.category.nome}</div>` : ''}
-              ${event.status ? `<div class="inline-block ${event.status === 'CONFIRMADO' ? 'bg-green-100 text-green-800' : event.status === 'PENDENTE' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'} px-2 py-1 rounded text-xs ml-2">${event.status}</div>` : ''}
-              ${event.instructor_name ? `<div class="flex items-center space-x-2 text-gray-600"><span>👨‍🏫 ${event.instructor_name}</span></div>` : ''}
-            </div>
-          </div>`
+          event
         )
         
         if (eventMarker) markersRef.current.push(eventMarker)
       }
-      
-      // Processa próximo lote
-      if (endIndex < validEvents.length) {
-        setTimeout(() => processBatch(endIndex), 16) // ~60fps
-      }
-    }
-    
-    // Inicia processamento em lotes
-    if (validEvents.length > 0) {
-      processBatch(0)
-    }
-  }, [validEvents, createMarker, clearMarkers])
+    })
+  }, [cluster, createMarker, createClusterMarker, clearMarkersAndClusters])
 
-  // Inicializa o mapa
+  // Inicializar mapa
   useEffect(() => {
     if (!mapLibreLoaded || !mapContainer.current || map.current || loading || mapError) return
 
@@ -302,13 +346,16 @@ export function RealMap() {
           ]
         },
         center: SAO_LUIS_CENTER,
-        zoom: 12,
+        zoom: 11, // Zoom reduzido para cobrir toda a área de São Luís
         attributionControl: true
       })
 
       map.current.addControl(new maplibregl.NavigationControl(), 'top-right')
 
-      map.current.on('load', addEventMarkers)
+      map.current.on('load', addMarkersWithClustering)
+      map.current.on('zoom', addMarkersWithClustering)
+      map.current.on('move', addMarkersWithClustering)
+      
       map.current.on('error', (e: any) => {
         console.error('Erro no mapa:', e)
         setMapError(true)
@@ -320,20 +367,33 @@ export function RealMap() {
     }
 
     return () => {
-      clearMarkers()
+      clearMarkersAndClusters()
       if (map.current) {
         map.current.remove()
         map.current = null
       }
     }
-  }, [mapLibreLoaded, loading, mapError, addEventMarkers, clearMarkers])
+  }, [mapLibreLoaded, loading, mapError, addMarkersWithClustering, clearMarkersAndClusters])
 
-  // Atualiza markers quando eventos mudam
+  // Atualizar markers quando eventos mudam
   useEffect(() => {
     if (map.current && mapLibreLoaded && !loading) {
-      addEventMarkers()
+      addMarkersWithClustering()
     }
-  }, [validEvents, addEventMarkers, mapLibreLoaded, loading])
+  }, [validEvents, addMarkersWithClustering, mapLibreLoaded, loading])
+
+  const handleClosePopup = useCallback(() => {
+    setSelectedEvent(null)
+  }, [])
+
+  const handleCloseClusterPopup = useCallback(() => {
+    setClusterEvents(null)
+  }, [])
+
+  const handleEventFromCluster = useCallback((event: Event) => {
+    setClusterEvents(null)
+    setSelectedEvent(event)
+  }, [])
 
   if (loading) {
     return (
@@ -384,89 +444,88 @@ export function RealMap() {
 
   return (
     <div className="relative">
-      {/* Estilos customizados para popups */}
-      <style jsx global>{`
-        .maplibregl-popup-content {
-          border-radius: 12px !important;
-          padding: 0 !important;
-          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
-          border: none !important;
-          max-width: 90vw !important;
-          max-width: min(400px, 90vw) !important;
-        }
-        
-        @media (max-width: 640px) {
-          .maplibregl-popup-content {
-            max-width: 85vw !important;
-            font-size: 14px !important;
-          }
-        }
-        
-        .maplibregl-popup-close-button {
-          right: 8px !important;
-          top: 8px !important;
-          width: 20px !important;
-          height: 20px !important;
-          background: rgba(255, 255, 255, 0.9) !important;
-          border-radius: 50% !important;
-          color: #374151 !important;
-          font-size: 14px !important;
-          font-weight: bold !important;
-          border: none !important;
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
-        }
-        
-        @media (max-width: 640px) {
-          .maplibregl-popup-close-button {
-            width: 24px !important;
-            height: 24px !important;
-            font-size: 16px !important;
-          }
-        }
-        
-        .maplibregl-popup-close-button:hover {
-          background: rgba(255, 255, 255, 1) !important;
-          color: #111827 !important;
-        }
-        
-        .maplibregl-control-container {
-          position: absolute !important;
-        }
-        
-        @media (max-width: 640px) {
-          .maplibregl-ctrl-group {
-            margin: 8px !important;
-          }
-          
-          .maplibregl-ctrl-group button {
-            width: 32px !important;
-            height: 32px !important;
-          }
-        }
-      `}</style>
+      {/* Popups */}
+      {selectedEvent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="relative">
+            <EventPopup 
+              event={selectedEvent} 
+              onClose={handleClosePopup}
+              className="shadow-2xl animate-in zoom-in-95 duration-200"
+            />
+            <button
+              onClick={handleClosePopup}
+              className="absolute -top-2 -right-2 w-6 h-6 bg-white rounded-full shadow-lg flex items-center justify-center text-gray-400 hover:text-gray-600 border-2 border-gray-100"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
 
-      {/* Container do Mapa Real */}
+      {clusterEvents && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-md w-full max-h-96 overflow-hidden">
+            <div className="p-4 border-b border-gray-200">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Eventos nesta localização ({clusterEvents.length})
+              </h3>
+            </div>
+            <div className="overflow-y-auto max-h-80 p-4 space-y-2">
+              {clusterEvents.map((event) => (
+                <div
+                  key={event.id}
+                  onClick={() => handleEventFromCluster(event)}
+                  className="p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h4 className="font-medium text-sm text-gray-900">{event.title}</h4>
+                      <p className="text-xs text-gray-500 mt-1">{event.local_texto}</p>
+                      <p className="text-xs text-gray-400">
+                        {new Date(event.start_date).toLocaleDateString('pt-BR')} às{' '}
+                        {new Date(event.start_date).toLocaleTimeString('pt-BR', { 
+                          hour: '2-digit', 
+                          minute: '2-digit',
+                          timeZone: 'America/Fortaleza'
+                        })}
+                      </p>
+                    </div>
+                    {event.category && (
+                      <div 
+                        className="w-3 h-3 rounded-full ml-2"
+                        style={{ backgroundColor: event.category.cor }}
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={handleCloseClusterPopup}
+              className="absolute top-4 right-4 w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Container do Mapa */}
       <div className="relative h-[300px] sm:h-[400px] lg:h-[500px] xl:h-[600px] w-full rounded-2xl overflow-hidden border-2 border-gray-100 shadow-lg">
         <div ref={mapContainer} className="w-full h-full" />
         
-        {/* Legenda Responsiva */}
+        {/* Legenda Simplificada */}
         <div className="absolute bottom-2 sm:bottom-4 left-2 sm:left-4 z-10">
           <Card className="p-2 sm:p-3 bg-white/95 backdrop-blur-sm border-0 shadow-lg">
             <div className="space-y-1 sm:space-y-2 text-xs sm:text-sm">
               <div className="flex items-center space-x-1 sm:space-x-2">
                 <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-red-600 to-red-800 rounded-full border border-white"></div>
-                <span className="text-gray-700">SECTI</span>
+                <span className="text-gray-700">Secti</span>
               </div>
               <div className="flex items-center space-x-1 sm:space-x-2">
                 <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-purple-600 to-purple-800 rounded-full border border-white"></div>
                 <span className="text-gray-700">Hub</span>
-              </div>
-              <div className="flex items-center space-x-1 sm:space-x-2">
-                <div className="w-3 h-3 sm:w-4 sm:h-4 bg-blue-500 rounded-full border border-white"></div>
-                <span className="text-gray-700">Eventos</span>
-              </div>
-              <div className="text-[10px] sm:text-xs text-gray-500 mt-1">
-                {validEvents.length} eventos
               </div>
             </div>
           </Card>
@@ -476,5 +535,4 @@ export function RealMap() {
   )
 }
 
-// Export default para lazy loading
-export default RealMap
+export default ImprovedMap

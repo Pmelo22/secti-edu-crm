@@ -32,7 +32,24 @@ const nextConfig = {
   },
   // Configuração para bundle splitting
   webpack: (config, { isServer }) => {
+    // Configurar fallbacks para módulos do Node.js no cliente
     if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+        crypto: false,
+        stream: false,
+        url: false,
+        zlib: false,
+        http: false,
+        https: false,
+        assert: false,
+        os: false,
+        path: false,
+      }
+      
       config.optimization.splitChunks = {
         chunks: 'all',
         cacheGroups: {

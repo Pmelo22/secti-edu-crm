@@ -38,12 +38,13 @@ export async function GET(request: NextRequest) {
         .select(`
           id,
           title,
-          nome_popular,
           description,
           event_type,
           category_id,
           start_date,
           end_date,
+          hora_inicio,
+          hora_fim,
           turno,
           cidade,
           local_texto,
@@ -117,8 +118,8 @@ export async function GET(request: NextRequest) {
         query = query.eq("certificate_available", filters.has_certificate)
       }
 
-      // Ordenar por data (mais recente primeiro quando sem filtros)
-      query = query.order("start_date", { ascending: false })
+      // Não aplicar ordenação por padrão - deixar o frontend controlar
+      // query = query.order("start_date", { ascending: false })
 
       console.log('API: Executing query...')
       const { data, error } = await query
@@ -166,15 +167,16 @@ export async function POST(request: NextRequest) {
     // Preparar dados básicos
     const eventData = {
       title: body.title,
-      nome_popular: body.nome_popular || null,
       description: body.description || null,
       event_type: (body.event_type || 'CAPACITACAO').toUpperCase(),
       category_id: body.category_id && body.category_id !== '' ? body.category_id : null,
       start_date: body.start_date,
       end_date: body.end_date,
+      hora_inicio: body.hora_inicio || null,
+      hora_fim: body.hora_fim || null,
       turno: body.turno || 'MANHÃ',
       cidade: body.cidade || 'São Luís',
-      local_texto: body.local_texto || body.location || 'Local a definir',
+      local_texto: body.local_texto || body.location || null,
       is_online: body.is_online || false,
       online_link: body.online_link || null,
       max_participants: body.max_participants || 50,

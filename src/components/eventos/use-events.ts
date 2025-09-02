@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import { Event } from '@/lib/types/events'
 import { EventsService, SearchFilters } from './events-service'
 import { NotificationService } from '@/lib/notifications/notification-service'
@@ -10,7 +10,7 @@ export function useEvents() {
   const [loading, setLoading] = useState(true)
   const [cities, setCities] = useState<string[]>([])
 
-  const fetchEvents = async (filters: SearchFilters = {}, isInitialLoad = false) => {
+  const fetchEvents = useCallback(async (filters: SearchFilters = {}, isInitialLoad = false) => {
     try {
       // Só mostrar loading no carregamento inicial
       if (isInitialLoad) {
@@ -46,9 +46,9 @@ export function useEvents() {
         setLoading(false)
       }
     }
-  }
+  }, [])
 
-  const createEvent = async (data: any) => {
+  const createEvent = useCallback(async (data: any) => {
     try {
       // Mapear campos do formulário para o schema da API
       const eventData = {
@@ -86,19 +86,13 @@ export function useEvents() {
       NotificationService.events.error('criar', error instanceof Error ? error.message : undefined)
       throw error
     }
-  }
-
-  const sortEvents = (sortBy: string) => {
-    const sortedEvents = EventsService.sortEvents(events, sortBy)
-    setEvents(sortedEvents)
-  }
+  }, [fetchEvents])
 
   return {
     events,
     loading,
     cities,
     fetchEvents,
-    createEvent,
-    sortEvents
+    createEvent
   }
 }

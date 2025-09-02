@@ -40,6 +40,8 @@ const AVAILABLE_COLUMNS = [
   { value: 'description', label: 'Descrição' },
   { value: 'start_date', label: 'Data de Início' },
   { value: 'end_date', label: 'Data de Fim' },
+  { value: 'hora_inicio', label: 'Horário de Início' },
+  { value: 'hora_fim', label: 'Horário de Fim' },
   { value: 'turno', label: 'Turno (Manhã/Tarde/Noite)' },
   { value: 'cidade', label: 'Cidade' },
   { value: 'local_texto', label: 'Local' },
@@ -174,7 +176,7 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
   const downloadTemplate = () => {
     const headers = AVAILABLE_COLUMNS.map(col => col.label).join(',')
     const sampleData = [
-      '"Workshop de React", "React Básico", "Aprenda os fundamentos do React", "25/08/2025", "25/08/2025", "Manhã", "São Luís", "Auditório Principal", "Presencial", "Desenvolvedores", "30", "8", "João Silva", "joao@exemplo.com", "0", "Confirmado", "Ensinar React", "Demanda do mercado", "Aulas práticas", "Projeto final", "Profissionais capacitados", "65000-000", "123", "Centro", "MA", "Não", "", "Sim", "Curso introdutório"'
+      '"Workshop de React", "React Básico", "Aprenda os fundamentos do React", "25/08/2025", "25/08/2025", "09:00", "17:00", "Manhã", "São Luís", "Auditório Principal", "Presencial", "Desenvolvedores", "30", "8", "João Silva", "joao@exemplo.com", "0", "Confirmado", "Ensinar React", "Demanda do mercado", "Aulas práticas", "Projeto final", "Profissionais capacitados", "65000-000", "123", "Centro", "MA", "Não", "", "Sim", "Curso introdutório"'
     ].join('\n')
     
     const csvContent = headers + '\n' + sampleData
@@ -201,33 +203,34 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
         </Button>
       </DialogTrigger>
       
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
+      <DialogContent className="w-[95vw] max-w-4xl max-h-[95vh] overflow-y-auto">
+        <DialogHeader className="pb-4">
+          <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
+            <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
             Importar Eventos via CSV
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-sm sm:text-base">
             Importe eventos em lote a partir de um arquivo CSV do Google Planilhas
           </DialogDescription>
         </DialogHeader>
 
         {step === 'upload' && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Passo 1: Selecionar Arquivo</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-base sm:text-lg">Passo 1: Selecionar Arquivo</CardTitle>
+                <CardDescription className="text-sm sm:text-base">
                   Escolha um arquivo CSV exportado do Google Planilhas
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                  <Upload className="mx-auto h-12 w-12 text-gray-400" />
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 sm:p-6 text-center">
+                  <Upload className="mx-auto h-8 w-8 sm:h-12 sm:w-12 text-gray-400" />
                   <div className="mt-4">
                     <Button
                       variant="outline"
                       onClick={() => fileInputRef.current?.click()}
+                      className="h-10 sm:h-11"
                     >
                       Escolher Arquivo CSV
                     </Button>
@@ -240,29 +243,30 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
                     />
                   </div>
                   {file && (
-                    <div className="mt-4 text-sm text-gray-600">
+                    <div className="mt-4 text-sm text-gray-600 break-all">
                       Arquivo selecionado: {file.name}
                     </div>
                   )}
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <Button
                     variant="outline"
                     onClick={downloadTemplate}
-                    className="gap-2"
+                    className="gap-2 h-10 sm:h-11"
                   >
                     <Download className="h-4 w-4" />
                     Baixar Template
                   </Button>
                 </div>
 
-                <div className="bg-blue-50 p-4 rounded-lg">
-                  <h4 className="font-medium text-blue-900 mb-2">Dicas para preparar seu CSV:</h4>
-                  <ul className="text-sm text-blue-800 space-y-1">
+                <div className="bg-blue-50 p-3 sm:p-4 rounded-lg">
+                  <h4 className="font-medium text-blue-900 mb-2 text-sm sm:text-base">Dicas para preparar seu CSV:</h4>
+                  <ul className="text-xs sm:text-sm text-blue-800 space-y-1">
                     <li>• Exporte sua planilha do Google Sheets como CSV</li>
                     <li>• Use a primeira linha para cabeçalhos</li>
                     <li>• Datas no formato DD/MM/AAAA</li>
+                    <li>• Horários no formato HH:MM (24h), ex: 09:00, 14:30</li>
                     <li>• Turno: Manhã, Tarde ou Noite</li>
                     <li>• Status: Confirmado, Pendente, Cancelado, etc.</li>
                   </ul>
@@ -274,7 +278,7 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
               <Button 
                 onClick={analyzeCSV} 
                 disabled={!file}
-                className="gap-2"
+                className="gap-2 h-10 sm:h-11"
               >
                 <MapPin className="h-4 w-4" />
                 Analisar Arquivo
@@ -284,11 +288,11 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
         )}
 
         {step === 'mapping' && analysis && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Passo 2: Mapear Colunas</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-base sm:text-lg">Passo 2: Mapear Colunas</CardTitle>
+                <CardDescription className="text-sm sm:text-base">
                   Configure como as colunas do CSV devem ser importadas
                 </CardDescription>
               </CardHeader>
@@ -373,14 +377,18 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
               </CardContent>
             </Card>
 
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={() => setStep('upload')}>
+            <div className="flex flex-col sm:flex-row justify-between gap-3 sm:gap-0">
+              <Button 
+                variant="outline" 
+                onClick={() => setStep('upload')}
+                className="h-10 sm:h-11"
+              >
                 Voltar
               </Button>
               <Button 
                 onClick={importData}
                 disabled={!mappings.some(m => m.dbColumn)}
-                className="gap-2"
+                className="gap-2 h-10 sm:h-11"
               >
                 <Upload className="h-4 w-4" />
                 Iniciar Importação
@@ -390,11 +398,11 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
         )}
 
         {step === 'importing' && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Passo 3: Importando Dados</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-base sm:text-lg">Passo 3: Importando Dados</CardTitle>
+                <CardDescription className="text-sm sm:text-base">
                   Aguarde enquanto os dados são processados...
                 </CardDescription>
               </CardHeader>
@@ -411,35 +419,35 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm flex items-center gap-2">
+                <CardTitle className="text-base sm:text-lg flex items-center gap-2">
                   {importResult.success ? (
-                    <CheckCircle className="h-5 w-5 text-green-600" />
+                    <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-green-600" />
                   ) : (
-                    <AlertCircle className="h-5 w-5 text-red-600" />
+                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-600" />
                   )}
                   Importação Concluída
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-green-50 p-4 rounded-lg">
-                    <div className="text-2xl font-bold text-green-600">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                  <div className="bg-green-50 p-3 sm:p-4 rounded-lg">
+                    <div className="text-xl sm:text-2xl font-bold text-green-600">
                       {importResult.imported}
                     </div>
-                    <div className="text-sm text-green-800">Eventos Importados</div>
+                    <div className="text-xs sm:text-sm text-green-800">Eventos Importados</div>
                   </div>
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <div className="text-2xl font-bold text-gray-600">
+                  <div className="bg-gray-50 p-3 sm:p-4 rounded-lg">
+                    <div className="text-xl sm:text-2xl font-bold text-gray-600">
                       {importResult.total}
                     </div>
-                    <div className="text-sm text-gray-800">Total de Linhas</div>
+                    <div className="text-xs sm:text-sm text-gray-800">Total de Linhas</div>
                   </div>
                 </div>
 
                 {importResult.errors && importResult.errors.length > 0 && (
-                  <div className="bg-red-50 p-4 rounded-lg">
-                    <h4 className="font-medium text-red-800 mb-2">Erros Encontrados:</h4>
-                    <div className="text-sm text-red-700 space-y-1 max-h-32 overflow-y-auto">
+                  <div className="bg-red-50 p-3 sm:p-4 rounded-lg">
+                    <h4 className="font-medium text-red-800 mb-2 text-sm sm:text-base">Erros Encontrados:</h4>
+                    <div className="text-xs sm:text-sm text-red-700 space-y-1 max-h-32 overflow-y-auto">
                       {importResult.errors.map((error, index) => (
                         <div key={index}>• {error}</div>
                       ))}
@@ -460,14 +468,21 @@ const CSVImportModal = ({ onImportComplete }: { onImportComplete?: () => void })
               </CardContent>
             </Card>
 
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setIsOpen(false)}>
+            <div className="flex flex-col sm:flex-row justify-end gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setIsOpen(false)}
+                className="h-10 sm:h-11"
+              >
                 Fechar
               </Button>
-              <Button onClick={() => {
-                setIsOpen(false)
-                onImportComplete?.()
-              }}>
+              <Button 
+                onClick={() => {
+                  setIsOpen(false)
+                  onImportComplete?.()
+                }}
+                className="h-10 sm:h-11"
+              >
                 Ir para Eventos
               </Button>
             </div>

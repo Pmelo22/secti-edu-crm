@@ -54,33 +54,50 @@ import type { Event } from '@/lib/types/events'
 // Schema simples para o modal
 const simpleEventSchema = z.object({
   title: z.string().min(1, "Título é obrigatório"),
-  nome_popular: z.string().optional(),
   description: z.string().optional(),
   event_type: z.string().default('CAPACITACAO'),
   category_id: z.string().optional(),
   status: z.enum(['PENDENTE', 'CONFIRMADO', 'ADIADO', 'CANCELADO', 'CONCLUIDO']),
   turno: z.enum(['MANHÃ', 'TARDE', 'NOITE']).optional(),
-  max_participants: z.number().min(0).optional(),
-  current_participants: z.number().min(0).optional(),
+  max_participants: z.number().min(0).optional().nullable().or(z.literal('')).transform(val => {
+    if (val === '' || val === undefined || val === null) return null
+    return Number(val)
+  }),
+  current_participants: z.number().min(0).optional().nullable().or(z.literal('')).transform(val => {
+    if (val === '' || val === undefined || val === null) return 0
+    return Number(val)
+  }),
   cidade: z.string().default('São Luís'),
   local_texto: z.string().optional(),
-  instructor_name: z.string().optional(),
-  instructor_email: z.string().optional(),
   certificate_available: z.boolean().default(true),
   start_date: z.string(),
   end_date: z.string(),
+  hora_inicio: z.string().optional(),
+  hora_fim: z.string().optional(),
   price: z.number().min(0).default(0),
   is_online: z.boolean().default(false),
   latitude: z.number().optional(),
   longitude: z.number().optional()
 }).refine((data) => {
   if (data.start_date && data.end_date) {
-    return new Date(data.start_date) < new Date(data.end_date)
+    return new Date(data.start_date) <= new Date(data.end_date)
   }
   return true
 }, {
-  message: "Data de início deve ser anterior à data de fim",
+  message: "Data de início deve ser anterior ou igual à data de fim",
   path: ["end_date"]
+}).refine((data) => {
+  if (data.hora_inicio && data.hora_fim) {
+    const [startHour, startMin] = data.hora_inicio.split(':').map(Number)
+    const [endHour, endMin] = data.hora_fim.split(':').map(Number)
+    const startMinutes = startHour * 60 + startMin
+    const endMinutes = endHour * 60 + endMin
+    return startMinutes < endMinutes
+  }
+  return true
+}, {
+  message: "Horário de início deve ser anterior ao horário de fim",
+  path: ["hora_fim"]
 })
 
 type SimpleEventFormData = z.infer<typeof simpleEventSchema>
@@ -111,7 +128,7 @@ const EVENT_TEMPLATES = [
     data: {
       category_id: 'Informática',
       turno: 'MANHÃ',
-      max_participants: 30
+      max_participants: null
     }
   },
   {
@@ -151,21 +168,20 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
     resolver: zodResolver(simpleEventSchema),
     defaultValues: {
       title: '',
-      nome_popular: '',
       description: '',
       event_type: 'CAPACITACAO',
       category_id: '',
       status: 'PENDENTE',
       turno: 'MANHÃ',
-      max_participants: 30,
+      max_participants: null,
       current_participants: 0,
       cidade: 'São Luís',
       local_texto: '',
-      instructor_name: '',
-      instructor_email: '',
       certificate_available: true,
       start_date: '',
       end_date: '',
+      hora_inicio: '',
+      hora_fim: '',
       price: 0,
       is_online: false,
       latitude: undefined,
@@ -222,23 +238,29 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
   // Preencher formulário quando um evento for passado
   useEffect(() => {
     if (event) {
+      // Formatar datas para o formato esperado pelo input date (YYYY-MM-DD)
+      const formatDateForInput = (dateString: string) => {
+        if (!dateString) return ''
+        const date = new Date(dateString)
+        return date.toISOString().split('T')[0]
+      }
+
       form.reset({
         title: event.title || '',
-        nome_popular: event.nome_popular || '',
         description: event.description || '',
         event_type: (event as any).event_type || 'CAPACITACAO',
         category_id: (event as any).category_id || '',
         status: (event.status as any) || 'PENDENTE',
         turno: (event.turno as any) || 'MANHÃ',
-        max_participants: (event as any).max_participants || 30,
+        max_participants: (event as any).max_participants || null,
         current_participants: (event as any).current_participants || 0,
         cidade: (event as any).cidade || 'São Luís',
         local_texto: (event as any).local_texto || '',
-        instructor_name: event.instructor_name || '',
-        instructor_email: event.instructor_email || '',
         certificate_available: event.certificate_available || true,
-        start_date: event.start_date || '',
-        end_date: event.end_date || '',
+        start_date: formatDateForInput(event.start_date),
+        end_date: formatDateForInput(event.end_date),
+        hora_inicio: (event as any).hora_inicio || '',
+        hora_fim: (event as any).hora_fim || '',
         price: (event as any).price || 0,
         is_online: (event as any).is_online || false
       })
@@ -279,9 +301,11 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
     setIsSubmitting(true)
     
     try {
-      // Preparar dados finais incluindo coordenadas
+      // Preparar dados finais incluindo coordenadas e limpeza de valores vazios
       const finalData = {
         ...data,
+        max_participants: data.max_participants || null,
+        current_participants: data.current_participants || 0,
         latitude: selectedLocation?.lat || null,
         longitude: selectedLocation?.lng || null
       }
@@ -328,25 +352,29 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent 
         className="w-[95vw] max-w-[1400px] max-h-[95vh] overflow-y-auto"
-        style={{ width: '95vw', maxWidth: '1400px' }}
+        style={{ 
+          width: 'min(95vw, 1400px)', 
+          maxWidth: '1400px',
+          minWidth: 'min(320px, 95vw)'
+        }}
       >
-        <DialogHeader>
-          <DialogTitle className="flex items-center space-x-2">
-            <CalendarIcon className="h-5 w-5" />
+        <DialogHeader className="pb-4">
+          <DialogTitle className="flex items-center space-x-2 text-lg sm:text-xl">
+            <CalendarIcon className="h-4 w-4 sm:h-5 sm:w-5" />
             <span>{event ? 'Editar' : 'Criar'} Evento</span>
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-sm sm:text-base">
             {event ? 'Edite as informações do evento abaixo.' : 'Preencha as informações para criar um novo evento.'}
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 sm:space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
               {/* Coluna da Esquerda */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold flex items-center space-x-2">
-                  <CalendarIcon className="h-4 w-4" />
+              <div className="space-y-4 sm:space-y-6">
+                <h3 className="text-base sm:text-lg font-semibold flex items-center space-x-2">
+                  <CalendarIcon className="h-4 w-4 sm:h-5 sm:w-5" />
                   <span>Informações Básicas</span>
                 </h3>
 
@@ -355,33 +383,14 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                   name="title"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Título do Evento *</FormLabel>
+                      <FormLabel className="text-sm sm:text-base">Título do Evento *</FormLabel>
                       <FormControl>
                         <Input 
                           placeholder="Ex: Workshop de Robótica Educacional" 
-                          {...field} 
+                          {...field}
+                          className="h-10 sm:h-11"
                         />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="nome_popular"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nome Popular</FormLabel>
-                      <FormControl>
-                        <Input 
-                          placeholder="Ex: Robótica para Iniciantes" 
-                          {...field} 
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Nome simplificado para divulgação
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -392,11 +401,11 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Descrição</FormLabel>
+                      <FormLabel className="text-sm sm:text-base">Descrição</FormLabel>
                       <FormControl>
                         <Textarea 
                           placeholder="Descreva o evento..." 
-                          className="min-h-[80px]"
+                          className="min-h-[80px] sm:min-h-[100px]"
                           {...field} 
                         />
                       </FormControl>
@@ -410,10 +419,10 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                   name="category_id"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Categoria</FormLabel>
+                      <FormLabel className="text-sm sm:text-base">Categoria</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="h-10 sm:h-11">
                             <SelectValue placeholder={loadingCategories ? "Carregando categorias..." : "Selecione uma categoria"} />
                           </SelectTrigger>
                         </FormControl>
@@ -440,16 +449,16 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                   )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <FormField
                     control={form.control}
                     name="status"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Status</FormLabel>
+                        <FormLabel className="text-sm sm:text-base">Status</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                           <FormControl>
-                            <SelectTrigger>
+                            <SelectTrigger className="h-10 sm:h-11">
                               <SelectValue placeholder="Selecione o status" />
                             </SelectTrigger>
                           </FormControl>
@@ -465,21 +474,45 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                       </FormItem>
                     )}
                   />
+
+                  <FormField
+                    control={form.control}
+                    name="turno"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm sm:text-base">Turno</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="h-10 sm:h-11">
+                              <SelectValue placeholder="Selecione o turno" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="MANHÃ">Manhã</SelectItem>
+                            <SelectItem value="TARDE">Tarde</SelectItem>
+                            <SelectItem value="NOITE">Noite</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <FormField
                     control={form.control}
                     name="max_participants"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Participantes previstos</FormLabel>
+                        <FormLabel className="text-sm sm:text-base">Participantes previstos</FormLabel>
                         <FormControl>
                           <Input 
                             type="number" 
                             placeholder="Ex: 30"
                             value={field.value || ''} 
                             onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                            className="h-10 sm:h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -492,13 +525,14 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                     name="current_participants"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Participantes presentes</FormLabel>
+                        <FormLabel className="text-sm sm:text-base">Participantes presentes</FormLabel>
                         <FormControl>
                           <Input 
                             type="number" 
                             placeholder="Ex: 25"
                             value={field.value || ''} 
                             onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                            className="h-10 sm:h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -506,49 +540,27 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                     )}
                   />
                 </div>
-
-                <FormField
-                  control={form.control}
-                  name="turno"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Turno</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione o turno" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="MANHÃ">Manhã</SelectItem>
-                          <SelectItem value="TARDE">Tarde</SelectItem>
-                          <SelectItem value="NOITE">Noite</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </div>
 
               {/* Coluna da Direita */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold flex items-center space-x-2">
-                  <MapPin className="h-4 w-4" />
+              <div className="space-y-4 sm:space-y-6">
+                <h3 className="text-base sm:text-lg font-semibold flex items-center space-x-2">
+                  <MapPin className="h-4 w-4 sm:h-5 sm:w-5" />
                   <span>Local e Data</span>
                 </h3>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <FormField
                     control={form.control}
                     name="start_date"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Início</FormLabel>
+                        <FormLabel className="text-sm sm:text-base">Data de Início</FormLabel>
                         <FormControl>
                           <Input 
-                            type="datetime-local" 
-                            {...field} 
+                            type="date" 
+                            {...field}
+                            className="h-10 sm:h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -561,11 +573,50 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
                     name="end_date"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Fim</FormLabel>
+                        <FormLabel className="text-sm sm:text-base">Data de Fim</FormLabel>
                         <FormControl>
                           <Input 
-                            type="datetime-local" 
-                            {...field} 
+                            type="date" 
+                            {...field}
+                            className="h-10 sm:h-11"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                  <FormField
+                    control={form.control}
+                    name="hora_inicio"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm sm:text-base">Horário de Início</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="time" 
+                            {...field}
+                            className="h-10 sm:h-11"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="hora_fim"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm sm:text-base">Horário de Fim</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="time" 
+                            {...field}
+                            className="h-10 sm:h-11"
                           />
                         </FormControl>
                         <FormMessage />
@@ -576,16 +627,20 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
                 <FormField
                   control={form.control}
-                  name="instructor_name"
+                  name="local_texto"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nome do Instrutor</FormLabel>
+                      <FormLabel className="text-sm sm:text-base">Nome do Local</FormLabel>
                       <FormControl>
                         <Input 
-                          placeholder="Ex: João Silva" 
-                          {...field} 
+                          placeholder="Ex: Auditório Principal, Sala 101" 
+                          {...field}
+                          className="h-10 sm:h-11"
                         />
                       </FormControl>
+                      <FormDescription className="text-xs sm:text-sm">
+                        Nome simplificado do local do evento
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -593,7 +648,7 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
 
                 {/* LocationPicker */}
                 <div>
-                  <h4 className="text-sm font-medium mb-2">Localização no Mapa</h4>
+                  <h4 className="text-sm sm:text-base font-medium mb-2">Localização no Mapa</h4>
                   <LocationPicker
                     value={selectedLocation}
                     onChange={handleLocationChange}
@@ -607,34 +662,31 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="p-4 border rounded-lg bg-muted/30"
+                className="p-3 sm:p-4 border rounded-lg bg-muted/30"
               >
-                <h4 className="font-medium mb-2">Preview do Evento</h4>
+                <h4 className="text-sm sm:text-base font-medium mb-2">Preview do Evento</h4>
                 <div className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">{form.watch('title')}</span>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="font-medium text-sm sm:text-base">{form.watch('title')}</span>
                     <StatusBadge status={form.watch('status')} />
                   </div>
-                  {form.watch('nome_popular') && (
-                    <div className="text-muted-foreground">
-                      {form.watch('nome_popular')}
-                    </div>
-                  )}
-                  <div className="flex items-center space-x-4 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs text-muted-foreground">
                     <span>⏰ {form.watch('turno')}</span>
-                    <span>👥 {form.watch('max_participants')} previstos / {form.watch('current_participants')} presentes</span>
+                    <span>👥 {form.watch('max_participants') || 'Sem limite'} previstos / {form.watch('current_participants')} presentes</span>
+                    {form.watch('local_texto') && <span>📍 {form.watch('local_texto')}</span>}
                   </div>
                 </div>
               </motion.div>
             )}
 
             {/* Botões de Ação */}
-            <div className="flex items-center justify-end space-x-2 pt-4 border-t">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 sm:gap-2 pt-4 border-t">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={isSubmitting}
+                className="h-10 sm:h-11"
               >
                 <X className="h-4 w-4 mr-2" />
                 Cancelar
@@ -642,17 +694,17 @@ export function EventFormModal({ open, onOpenChange, event, onSuccess }: EventFo
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="min-w-[120px]"
+                className="min-w-[120px] h-10 sm:h-11"
               >
                 {isSubmitting ? (
                   <div className="flex items-center space-x-2">
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                    <span>Salvando...</span>
+                    <span className="text-sm sm:text-base">Salvando...</span>
                   </div>
                 ) : (
                   <div className="flex items-center space-x-2">
                     <Save className="h-4 w-4" />
-                    <span>{event ? 'Atualizar' : 'Criar'} Evento</span>
+                    <span className="text-sm sm:text-base">{event ? 'Atualizar' : 'Criar'} Evento</span>
                   </div>
                 )}
               </Button>

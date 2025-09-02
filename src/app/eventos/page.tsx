@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from 'react'
-import { EventFormModal } from '@/components/forms/event-form-modal'
+import { EventFormModal } from '@/components/eventos/forms/event-form-modal'
 import { 
   EventHeader, 
   EventFilters, 
@@ -10,29 +10,29 @@ import {
   useDebounce,
   SearchFilters 
 } from '@/components/eventos'
-// import { EventsDebugger } from '@/components/eventos/events-debugger'
 
 export default function EventosPage() {
+  // Estados dos filtros
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
   const [selectedTurno, setSelectedTurno] = useState<string>('all')
   const [selectedCity, setSelectedCity] = useState<string>('all')
-  const [sortBy, setSortBy] = useState<string>('date_desc') // Mais recente primeiro por padrão
+  const [sortBy, setSortBy] = useState<string>('nearest') // Padrão: mais próximos
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  // Debounce para a busca (300ms de delay - mais rápido e suave)
+  // Debounce para a busca
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
-  // Custom hook para gerenciar eventos (removido categories da destruturação)
-  const { events, loading, cities, fetchEvents, createEvent, sortEvents } = useEvents()
+  // Hook de eventos
+  const { events, loading, cities, fetchEvents, createEvent } = useEvents()
 
-  // Carregar eventos na inicialização
+  // Carregar eventos iniciais apenas uma vez
   useEffect(() => {
     fetchEvents({}, true)
   }, [])
 
-  // Aplicar filtros quando mudarem (usando debounced search term)
+  // Aplicar filtros quando mudarem
   useEffect(() => {
     const filters: SearchFilters = {}
     
@@ -43,18 +43,60 @@ export default function EventosPage() {
     if (selectedCity !== 'all') filters.cidade = selectedCity
 
     fetchEvents(filters, false)
-  }, [debouncedSearchTerm, selectedCategory, selectedStatus, selectedTurno, selectedCity])
+  }, [debouncedSearchTerm, selectedCategory, selectedStatus, selectedTurno, selectedCity, fetchEvents])
 
-  // Re-ordenar quando a ordenação muda
-  useEffect(() => {
-    if (events.length > 0) {
-      sortEvents(sortBy)
-    }
-  }, [sortBy])
+  // Função para ordenar eventos baseado na seleção atual
+  const getSortedEvents = () => {
+    if (!events.length) return []
+    
+    const now = new Date()
+    
+    return [...events].sort((a, b) => {
+      const dateA = new Date(a.start_date)
+      const dateB = new Date(b.start_date)
+      
+      switch (sortBy) {
+        case 'nearest': // Mais próximos da data atual primeiro, mas futuros antes de passados
+          const isAfutureEvent = dateA >= now
+          const isBfutureEvent = dateB >= now
+          
+          // Se um é futuro e outro é passado, futuro vem primeiro
+          if (isAfutureEvent && !isBfutureEvent) return -1
+          if (!isAfutureEvent && isBfutureEvent) return 1
+          
+          // Se ambos são futuros ou ambos são passados, ordenar por proximidade
+          const diffA = Math.abs(dateA.getTime() - now.getTime())
+          const diffB = Math.abs(dateB.getTime() - now.getTime())
+          return diffA - diffB
+          
+        case 'oldest': // Mais antigos primeiro (data crescente)
+          return dateA.getTime() - dateB.getTime()
+          
+        case 'title_asc': // Ordem alfabética A-Z
+          return a.title.localeCompare(b.title)
+          
+        case 'title_desc': // Ordem alfabética Z-A
+          return b.title.localeCompare(a.title)
+          
+        default:
+          // Padrão: mais próximos com prioridade para futuros
+          const isAdefaultFuture = dateA >= now
+          const isBdefaultFuture = dateB >= now
+          
+          if (isAdefaultFuture && !isBdefaultFuture) return -1
+          if (!isAdefaultFuture && isBdefaultFuture) return 1
+          
+          const defaultDiffA = Math.abs(dateA.getTime() - now.getTime())
+          const defaultDiffB = Math.abs(dateB.getTime() - now.getTime())
+          return defaultDiffA - defaultDiffB
+      }
+    })
+  }
+
+  const sortedEvents = getSortedEvents()
 
   const handleCreateEventSuccess = () => {
     setIsModalOpen(false)
-    // Recarregar eventos
     fetchEvents({}, false)
   }
 
@@ -64,7 +106,7 @@ export default function EventosPage() {
     setSelectedStatus('all')
     setSelectedTurno('all')
     setSelectedCity('all')
-    setSortBy('date_desc')
+    setSortBy('nearest')
   }
 
   // Verificar se há filtros ativos
@@ -74,18 +116,18 @@ export default function EventosPage() {
     selectedStatus !== 'all' || 
     selectedTurno !== 'all' || 
     selectedCity !== 'all' || 
-    sortBy !== 'date_desc'
+    sortBy !== 'nearest'
   )
 
   return (
-    <div className="container mx-auto p-4 sm:p-6 space-y-4 sm:space-y-6">
-      {/* Header */}
+    <div className="container mx-auto p-4 space-y-6">
+      {/* Cabeçalho */}
       <EventHeader 
         onCreateEvent={() => setIsModalOpen(true)}
         onImportComplete={() => fetchEvents({}, false)}
       />
 
-      {/* Filtros e Busca */}
+      {/* Filtros */}
       <EventFilters
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
@@ -107,15 +149,15 @@ export default function EventosPage() {
       {/* Contador de resultados */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          {events.length === 0 ? 'Nenhum evento encontrado' : 
-           events.length === 1 ? '1 evento encontrado' : 
-           `${events.length} eventos encontrados`}
+          {sortedEvents.length === 0 ? 'Nenhum evento encontrado' : 
+           sortedEvents.length === 1 ? '1 evento encontrado' : 
+           `${sortedEvents.length} eventos encontrados`}
         </p>
       </div>
 
       {/* Lista de Eventos */}
       <EventList 
-        events={events}
+        events={sortedEvents}
         loading={loading}
         onCreateEvent={() => setIsModalOpen(true)}
         hasActiveFilters={hasActiveFilters}

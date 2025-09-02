@@ -9,6 +9,11 @@ export const isSupabaseConfigured =
   typeof process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY === "string" &&
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY.length > 0
 
+// Check if service role key is available
+export const isServiceRoleConfigured =
+  typeof process.env.SUPABASE_SERVICE_ROLE_KEY === "string" &&
+  process.env.SUPABASE_SERVICE_ROLE_KEY.length > 0
+
 // Create a cached version of the Supabase client for Server Components
 export const createClient = cache(async () => {
   if (!isSupabaseConfigured) {
@@ -55,6 +60,37 @@ export const createClient = cache(async () => {
             // This can be ignored if you have middleware refreshing
             // user sessions.
           }
+        },
+      },
+      global: {
+        headers: {
+          'Cache-Control': 'no-cache',
+        },
+      },
+      db: {
+        schema: 'public',
+      },
+    }
+  )
+})
+
+// Create admin client with service role key (bypasses RLS)
+export const createAdminClient = cache(async () => {
+  if (!isSupabaseConfigured || !isServiceRoleConfigured) {
+    console.warn("Supabase admin credentials are not configured. Using regular client.")
+    return createClient()
+  }
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return []
+        },
+        setAll() {
+          // No-op for service role
         },
       },
       global: {

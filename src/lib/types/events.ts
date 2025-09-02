@@ -5,31 +5,64 @@
 export interface Event {
   id: string
   title: string
-  nome_popular?: string | null
+  titulo?: string // Alias para title (compatibilidade)
   description: string | null
+  descricao?: string | null // Alias para description (compatibilidade)
   event_type: string
+  type?: string // Alias para event_type (compatibilidade)
   start_date: string // ISO string
+  data_inicio?: string // Alias para start_date (compatibilidade)
   end_date: string   // ISO string
+  data_fim?: string // Alias para end_date (compatibilidade)
+  hora_inicio?: string | null
+  hora_fim?: string | null
   turno?: 'MANHÃ' | 'TARDE' | 'NOITE' | null
   cidade?: string | null
+  estado?: string | null
+  endereco?: string | null
+  local?: string | null
   local_texto: string | null // Campo principal para localização
   location?: string | null   // Campo adicional para compatibilidade
+  contato_local?: string | null
+  link_local?: string | null
+  acessibilidade?: string | null
+  estacionamento?: string | null
   is_online: boolean
   online_link: string | null
   max_participants: number | null
+  capacidade?: number | null // Alias para max_participants
   current_participants: number
+  publico_alvo?: string | null
   price: number
   status: 'draft' | 'published' | 'cancelled' | 'completed' | 'PENDENTE' | 'CONFIRMADO' | 'ADIADO' | 'CANCELADO' | 'CONCLUIDO'
   instructor_name: string | null
   instructor_email: string | null
   certificate_available: boolean
   notas?: string | null
+  objetivos?: string | null
+  observacoes?: string | null
+  categoria?: string | null // Nome da categoria
+  
+  // Links adicionais
+  link_inscricao?: string | null
+  link_transmissao?: string | null
+  link_material?: string | null
+  
   created_at: string
   updated_at?: string
   
   // Coordenadas geográficas (do banco de dados)
   latitude?: number | null
   longitude?: number | null
+  
+  // Integração Google Drive
+  drive_folder_id?: string | null
+  drive_folder_url?: string | null
+  
+  // Reunião associada
+  meeting_id?: string | null
+  meeting_url?: string | null
+  meeting_title?: string | null
   
   // Relacionamentos
   category?: {
@@ -68,6 +101,31 @@ export interface EventEquipe {
   
   // Dados da equipe (quando incluído na consulta)
   equipe?: Equipe
+}
+
+// Interface para reuniões/meetings
+export interface Meeting {
+  id: string
+  title: string
+  description?: string | null
+  start_date: string // ISO string
+  end_date: string   // ISO string
+  meeting_url?: string | null // Google Meet, Zoom, etc.
+  location?: string | null
+  participants?: string[] // Array de IDs de usuários
+  created_by: string
+  created_at: string
+  updated_at?: string
+}
+
+// Interface para relacionamento evento-reunião
+export interface EventMeeting {
+  event_id: string
+  meeting_id: string
+  created_at: string
+  
+  // Dados da reunião (quando incluído na consulta)
+  meeting?: Meeting
 }
 
 // Interface para participantes (com CPF)
@@ -159,12 +217,13 @@ export interface SearchFilters {
 // Interface para formulário de evento
 export interface EventFormData {
   title: string
-  nome_popular?: string
   description?: string
   event_type: string
   category_id?: string
   start_date: string
   end_date: string
+  hora_inicio?: string
+  hora_fim?: string
   turno: 'MANHÃ' | 'TARDE' | 'NOITE'
   cidade: string
   location?: string

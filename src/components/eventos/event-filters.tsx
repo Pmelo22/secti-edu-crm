@@ -105,14 +105,14 @@ export function EventFilters({
             placeholder="Buscar por título, descrição ou nome popular..."
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pl-9 text-sm sm:text-base"
+            className="pl-9 text-sm sm:text-base h-10 sm:h-11"
           />
         </div>
       </div>
       
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 sm:gap-3">
         <Select value={selectedCategory} onValueChange={onCategoryChange}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full h-10 sm:h-11">
             <SelectValue placeholder={loadingCategories ? "Carregando..." : "Categoria"} />
           </SelectTrigger>
           <SelectContent>
@@ -136,7 +136,7 @@ export function EventFilters({
         </Select>
 
         <Select value={selectedStatus} onValueChange={onStatusChange}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full h-10 sm:h-11">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -150,7 +150,7 @@ export function EventFilters({
         </Select>
 
         <Select value={selectedTurno} onValueChange={onTurnoChange}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full h-10 sm:h-11">
             <SelectValue placeholder="Turno" />
           </SelectTrigger>
           <SelectContent>
@@ -162,7 +162,7 @@ export function EventFilters({
         </Select>
 
         <Select value={selectedCity} onValueChange={onCityChange}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full h-10 sm:h-11">
             <SelectValue placeholder="Cidade" />
           </SelectTrigger>
           <SelectContent>
@@ -176,21 +176,16 @@ export function EventFilters({
         </Select>
 
         <Select value={sortBy} onValueChange={onSortChange}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="w-full h-10 sm:h-11">
             <SelectValue placeholder="Ordenação" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="date_desc">📅 Mais recentes</SelectItem>
-            <SelectItem value="date_asc">📅 Mais próximos</SelectItem>
+            <SelectItem value="nearest">📅 Mais próximos</SelectItem>
+            <SelectItem value="oldest">📅 Mais antigos</SelectItem>
             <SelectItem value="title_asc">🔤 A-Z</SelectItem>
             <SelectItem value="title_desc">🔤 Z-A</SelectItem>
-            <SelectItem value="none">Sem ordenação</SelectItem>
           </SelectContent>
         </Select>
-
-        <Button variant="outline" size="icon" className="hidden lg:flex">
-          <Filter className="h-4 w-4" />
-        </Button>
       </div>
 
       {/* Contador de resultados e limpar filtros */}
