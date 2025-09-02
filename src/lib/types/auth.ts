@@ -15,6 +15,11 @@ export interface User {
   bio?: string
   avatar_url?: string
   area?: string // Área de especialização
+  // Campos para autenticação Google Calendar
+  google_access_token?: string
+  google_refresh_token?: string
+  google_token_expiry?: string
+  google_calendar_authorized?: boolean
 }
 
 export interface UserProfile {

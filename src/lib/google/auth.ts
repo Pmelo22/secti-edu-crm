@@ -6,9 +6,9 @@ export class GoogleAuth {
   static getOAuth2Client() {
     if (!this.oauth2Client) {
       this.oauth2Client = new google.auth.OAuth2(
-        process.env.GOOGLE_DRIVE_CLIENT_ID,
-        process.env.GOOGLE_DRIVE_CLIENT_SECRET,
-        'http://localhost:3000/api/auth/google/callback'
+        process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_DRIVE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_DRIVE_CLIENT_SECRET,
+        process.env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/api/auth/google-calendar/callback'
       )
       
       // Se temos um refresh token, configurar automaticamente

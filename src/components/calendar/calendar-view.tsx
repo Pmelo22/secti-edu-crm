@@ -66,7 +66,7 @@ export function CalendarView({
     
     return events.map(event => ({
       id: event.id,
-      title: event.nome_popular || event.title,
+      title: event.title,
       start: new Date(event.start_date),
       end: new Date(event.end_date),
       resource: event,
