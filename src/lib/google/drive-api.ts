@@ -15,7 +15,7 @@ export interface DriveFile {
   mimeType: string
   webViewLink: string
   downloadLink?: string
-  size?: string
+  size?: string | null
   createdTime: string
   modifiedTime: string
 }
@@ -75,7 +75,7 @@ export class GoogleDriveAPI {
       }
     } catch (error) {
       console.error('Erro ao criar pasta no Google Drive:', error)
-      throw new Error(`Erro ao criar pasta: ${error.message}`)
+      throw new Error(`Erro ao criar pasta: ${error instanceof Error ? error.message : 'Erro desconhecido'}`)
     }
   }
 
@@ -100,7 +100,7 @@ export class GoogleDriveAPI {
       }
     } catch (error) {
       console.error('Erro ao buscar pasta:', error)
-      throw new Error(`Erro ao buscar pasta: ${error.message}`)
+      throw new Error(`Erro ao buscar pasta: ${error instanceof Error ? error.message : 'Erro desconhecido'}`)
     }
   }
 
@@ -128,7 +128,7 @@ export class GoogleDriveAPI {
       })) || []
     } catch (error) {
       console.error('Erro ao listar arquivos:', error)
-      throw new Error(`Erro ao listar arquivos: ${error.message}`)
+      throw new Error(`Erro ao listar arquivos: ${error instanceof Error ? error.message : 'Erro desconhecido'}`)
     }
   }
 
@@ -174,13 +174,13 @@ export class GoogleDriveAPI {
         name: response.data.name!,
         mimeType: response.data.mimeType!,
         webViewLink: response.data.webViewLink!,
-        size: response.data.size,
+        size: response.data.size || null,
         createdTime: response.data.createdTime!,
         modifiedTime: response.data.modifiedTime!
       }
     } catch (error) {
       console.error('Erro ao fazer upload:', error)
-      throw new Error(`Erro ao fazer upload: ${error.message}`)
+      throw new Error(`Erro ao fazer upload: ${error instanceof Error ? error.message : 'Erro desconhecido'}`)
     }
   }
 
@@ -196,7 +196,7 @@ export class GoogleDriveAPI {
       })
     } catch (error) {
       console.error('Erro ao deletar arquivo:', error)
-      throw new Error(`Erro ao deletar arquivo: ${error.message}`)
+      throw new Error(`Erro ao deletar arquivo: ${error instanceof Error ? error.message : 'Erro desconhecido'}`)
     }
   }
 
@@ -223,7 +223,7 @@ export class GoogleDriveAPI {
       return file.data.webViewLink!
     } catch (error) {
       console.error('Erro ao compartilhar arquivo:', error)
-      throw new Error(`Erro ao compartilhar arquivo: ${error.message}`)
+      throw new Error(`Erro ao compartilhar arquivo: ${error instanceof Error ? error.message : 'Erro desconhecido'}`)
     }
   }
 
